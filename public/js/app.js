@@ -31,14 +31,29 @@ document.querySelectorAll('[data-theme-toggle]').forEach(button => {
   });
 });
 
-const button = document.getElementById('menuButton');
-const nav = document.getElementById('mobileNav');
+// Navigation drawer (phones/tablets). The sidebar slides over the page from
+// wherever the user is scrolled, so it is always visible when opened.
+const menuButton = document.getElementById('menuButton');
+const sidebar = document.getElementById('appSidebar');
 
-button?.addEventListener('click', () => {
-  const open = button.getAttribute('aria-expanded') === 'true';
-  button.setAttribute('aria-expanded', String(!open));
-  nav.hidden = open;
+function setNav(open) {
+  if (!menuButton || !sidebar) return;
+  document.body.classList.toggle('nav-open', open);
+  menuButton.setAttribute('aria-expanded', String(open));
+  menuButton.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+  if (open) {
+    sidebar.querySelector('.nav-link.active, .nav-link')?.focus({ preventScroll: true });
+  } else if (sidebar.contains(document.activeElement)) {
+    menuButton.focus({ preventScroll: true });
+  }
+}
+
+menuButton?.addEventListener('click', () => setNav(!document.body.classList.contains('nav-open')));
+document.querySelectorAll('[data-nav-close]').forEach(el => el.addEventListener('click', () => setNav(false)));
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && document.body.classList.contains('nav-open')) setNav(false);
 });
+window.matchMedia('(min-width: 1024px)').addEventListener?.('change', event => { if (event.matches) setNav(false); });
 
 document.addEventListener('click', event => {
   const button = event.target.closest('[data-open-create]');
@@ -76,13 +91,6 @@ document.addEventListener('submit', event => {
 });
 window.addEventListener('pageshow', event => {
   if (event.persisted) location.reload();
-});
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && nav && !nav.hidden) {
-    nav.hidden = true;
-    button?.setAttribute('aria-expanded', 'false');
-    button?.focus();
-  }
 });
 document.querySelectorAll('nav a').forEach(link => {
   if (link.pathname === location.pathname || link.classList.contains('active')) link.setAttribute('aria-current', 'page');
@@ -161,3 +169,6 @@ document.querySelectorAll('[data-filter-list]').forEach((list, index) => {
 });
 
 document.querySelector('main')?.setAttribute('id', 'mainContent');
+
+// Keep the active report section tab visible on narrow screens.
+document.querySelector('.section-tab.active')?.scrollIntoView({ block: 'nearest', inline: 'center' });

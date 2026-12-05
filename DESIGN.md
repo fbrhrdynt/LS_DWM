@@ -27,3 +27,15 @@ Reading this as: drilling fluids operations software for field crews, supervisor
 - Navy grounds project totals, blue identifies reports, teal marks validation, and muted amber distinguishes pending work; these semantic colors also label the donut legend.
 - The status donut uses one arc per database status, with exact counts and percentages in text for accessible comparison at any report count.
 - Ten rows keep operational lists compact; five recent reports keep the dashboard from growing with the database.
+
+## December 2026 redesign
+
+The compact 4–5 px industrial look felt too rigid in daily use, so the visual layer was rebuilt in `public/css/theme.css` (loaded last; the older stylesheets still provide layout structure).
+
+- Navigation is one sidebar (`views/partials/nav.ejs`): grouped links with icons (Operations / Administration) and an account card with theme toggle and sign out at the bottom. Below 1024 px the same sidebar becomes a slide-over drawer with a backdrop, opened from the topbar menu button. It overlays the current scroll position, locks page scroll, and closes on Escape, backdrop tap, the close button or navigation.
+- Softer surfaces: 14 px panel radius, 10 px controls, light layered shadows, pill tabs and badges with a status dot.
+- Forms: 40 px controls (46 px and 16 px text on phones to avoid iOS zoom), visible focus ring, custom select chevron.
+- Report section tabs wrap on desktop and scroll horizontally with edge fade on phones; the active tab is scrolled into view.
+- KPI cards use tinted icon chips instead of coloured top borders.
+- Dark mode has explicit overrides for buttons, tabs and form controls so contrast stays readable.
+- Motion is limited to short hover/drawer transitions and is disabled under `prefers-reduced-motion`.
