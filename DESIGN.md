@@ -47,3 +47,7 @@ The compact 4–5 px industrial look felt too rigid in daily use, so the visual 
 - Settings pages share a tab bar (`views/partials/settings-nav.ejs`) with a colour per section instead of loose heading buttons.
 - `public/js/list-compact.js` makes record lists compact on phones: a row opens its main link, and the remaining row actions are collected into one "⋯" menu. Desktop markup and buttons are unchanged.
 - Denser phone spacing; KPI and system status cards use an icon-left compact layout.
+
+### Febro One alignment (December 2026)
+
+Palette and rhythm follow the Febro One app: background `#F5F7FB`, text `#253247`, accent `#3478F6` (dark: `#101827` / `#EDF4FF` / `#86B4FF`), 17–18 px panel radius, very light shadows, pastel tints (sky, lavender, mint, orange, cyan) for KPI and status cards, and a smaller type scale (13–13.5 px body, 21–28 px page titles). On phones list filters collapse to a search field plus a filter button with an active-filter count.

@@ -65,8 +65,64 @@
     row.classList.add('has-row-more');
   }
 
+  // Filters: on phones only the search box stays visible; the other fields
+  // fold into a "Filters" panel. Desktop layout is untouched (display: contents).
+  const FILTER_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>';
+  const openFilters = new Set();
+
+  function activeFilterCount(form) {
+    return [...form.querySelectorAll('.filter-more select')].filter(sel => {
+      const first = sel.options[0];
+      return first && first.value === '' && sel.value !== '';
+    }).length;
+  }
+
+  function enhanceFilters(form) {
+    if (form.dataset.compactFilters) return;
+    const search = form.querySelector('input[type="search"]')?.closest('label');
+    const rest = [...form.children].filter(el => el !== search && !el.matches('input[type="hidden"], noscript'));
+    if (!search || !rest.length) return;
+    form.dataset.compactFilters = '1';
+    const key = `${location.pathname}#${[...document.querySelectorAll('form.list-toolbar')].indexOf(form)}`;
+
+    const head = document.createElement('div');
+    head.className = 'filter-head';
+    search.before(head);
+    head.append(search);
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'filter-toggle';
+    toggle.setAttribute('aria-label', 'Show filters');
+    toggle.innerHTML = `${FILTER_ICON}<span class="filter-count" hidden></span>`;
+    head.append(toggle);
+
+    const more = document.createElement('div');
+    more.className = 'filter-more';
+    more.id = `filters-${Math.random().toString(36).slice(2, 8)}`;
+    toggle.setAttribute('aria-controls', more.id);
+    rest.forEach(el => more.append(el));
+    head.after(more);
+
+    const sync = () => {
+      const open = openFilters.has(key);
+      form.classList.toggle('filters-open', open);
+      toggle.setAttribute('aria-expanded', String(open));
+      const count = activeFilterCount(form);
+      const badge = toggle.querySelector('.filter-count');
+      badge.hidden = !count;
+      badge.textContent = count;
+    };
+    toggle.addEventListener('click', () => {
+      openFilters.has(key) ? openFilters.delete(key) : openFilters.add(key);
+      sync();
+    });
+    form.addEventListener('change', sync);
+    sync();
+  }
+
   function scan() {
     document.querySelectorAll('.record-table tbody tr, .management-row').forEach(enhance);
+    document.querySelectorAll('form.list-toolbar').forEach(enhanceFilters);
   }
 
   document.addEventListener('click', event => {

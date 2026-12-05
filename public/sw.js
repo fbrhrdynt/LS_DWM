@@ -1,4 +1,4 @@
-const CACHE = 'dwm-static-v0110-theme2';
+const CACHE = 'dwm-static-v0110-theme3';
 const STATIC = [
   '/static/css/app.css?v=0.11.0',
   '/static/js/app.js?v=0.11.0',
