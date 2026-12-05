@@ -99,10 +99,55 @@ html[data-theme="dark"] {
 }
 .config-add .primary-button { min-height: 38px; }
 
-@media (max-width: 767px) {
+/* Icon buttons (SVG line icons) */
+.icon-button svg, .config-action svg {
+  width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.config-action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+.config-table td { overflow-wrap: normal; max-width: none; }
+.config-usage-label { display: none; }
+
+/* Medium widths: actions become icon-only so the table stays on one line */
+@media (max-width: 1180px) {
+  .config-table .config-action span { display: none; }
+  .config-table .config-action { width: 34px; min-width: 34px; padding: 0; }
+}
+
+/* Narrow screens: every option becomes a compact card */
+@media (max-width: 900px) {
   .config-help { grid-template-columns: 1fr; }
-  .config-table input, .config-table select { min-height: 44px; font-size: 16px; }
-  .icon-button { width: 44px; height: 44px; }
+  .config-list .table-wrap { border: 0; background: transparent; overflow: visible; }
+  .config-table { min-width: 0; width: 100%; }
+  .config-table thead { display: none; }
+  .config-table, .config-table tbody { display: block; }
+  .config-table tr {
+    display: grid; gap: 10px 8px; align-items: center;
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas:
+      "code   status usage"
+      "label  label  label"
+      "group  group  group"
+      "order  .      actions";
+    padding: 12px; margin-bottom: 10px;
+    border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+  }
+  .config-table tbody tr:hover { background: var(--surface); }
+  .config-table td { display: block; padding: 0; border: 0; width: auto; max-width: none; }
+  .config-table td.config-col-code { grid-area: code; }
+  .config-table td.config-col-status { grid-area: status; }
+  .config-table td.config-col-usage { grid-area: usage; font-size: 12px; text-align: right; }
+  .config-table td.config-col-label { grid-area: label; }
+  .config-table td.config-col-group { grid-area: group; }
+  .config-table td.config-col-order { grid-area: order; width: auto; }
+  .config-table td.config-col-actions { grid-area: actions; }
+  .config-table tr.is-inactive td { opacity: 1; }
+  .config-table tr.is-inactive { background: var(--surface-2); border-style: dashed; }
+  .config-usage-label { display: inline; }
+  .config-table input, .config-table select { min-width: 0; min-height: 44px; font-size: 16px; }
+  .config-table .row-actions { flex-wrap: nowrap; gap: 6px; justify-content: flex-end; width: auto; }
+  .config-table .config-action, .icon-button { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; }
+  .config-order { gap: 6px; }
   .config-add input, .config-add select, .config-add .primary-button { min-height: 44px; font-size: 16px; }
   .config-add .primary-button { width: 100%; }
 }
