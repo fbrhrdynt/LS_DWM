@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth.js';
+import { listReports } from '../controllers/report-list.controller.js';
 import {
   requireProjectAccess,
   requireReportEditAccess,
@@ -19,6 +20,7 @@ import {
 } from '../controllers/report.controller.js';
 
 const router = Router();
+router.get('/reports', requireAuth, listReports);
 const reportViewAccess = [requireAuth, requireProjectAccess, requireWellBelongsToProject, requireReportOpenAccess];
 const reportEditAccess = [requireAuth, requireProjectAccess, requireWellBelongsToProject, requireReportEditAccess];
 const managerReportAccess = [requireAuth, requireRole('MASTER', 'Supervisor'), requireProjectAccess, requireWellBelongsToProject];

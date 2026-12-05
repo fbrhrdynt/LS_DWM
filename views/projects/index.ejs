@@ -4,17 +4,19 @@
 <main class="page">
   <div class="page-heading">
     <div>
-      <p class="eyebrow">DWM</p>
+      <p class="eyebrow">Operations</p>
       <h1>Projects</h1>
-      <p class="muted">Project access is enforced on the server, not only in the navigation.</p>
+      <p class="muted">Manage projects, wells and their daily reports.</p>
     </div>
+    <% if (canManage) { %><button type="button" class="primary-button" data-open-create="createProject" aria-controls="createProject">+ Add Project</button><% } %>
   </div>
 
   <% if (notice) { %><div class="alert info"><%= notice %></div><% } %>
   <% if (error) { %><div class="alert error"><%= error %></div><% } %>
 
   <% if (canManage) { %>
-    <section class="panel">
+    <details class="panel create-drawer" id="createProject" <%= error ? 'open' : '' %>>
+      <summary>Add project</summary>
       <div class="section-heading">
         <div>
           <h2>Create project</h2>
@@ -48,46 +50,44 @@
           <button class="primary-button" type="submit">Create project</button>
         </div>
       </form>
-    </section>
+    </details>
   <% } %>
 
   <section class="panel">
     <div class="section-heading">
       <div>
         <h2>Project list</h2>
-        <p class="muted"><%= projects.length %> project(s) available to this account.</p>
+        <p class="muted"><span data-table-count><%= typeof table !== 'undefined' ? table.total : projects.length %></span> matching project(s) available to this account.</p>
       </div>
     </div>
 
+    <% if (typeof table !== 'undefined') { %><%- include('../partials/table-controls', { table }) %><% } %>
     <% if (!projects.length) { %>
       <div class="empty-state">No projects are available for this account.</div>
     <% } else { %>
-      <div class="responsive-list">
-        <% projects.forEach(project => { %>
-          <article class="management-row">
-            <a class="management-main project-link" href="/projects/<%= project.id_project %>/reports">
+      <div class="table-wrap record-table-wrap" data-filter-list <%= table.client ? 'data-small-table' : '' %>><table class="data-table record-table project-table"><thead><tr><th>Project / Operator</th><th>Contract</th><th>Drilling rig</th><th>Well</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+        <% projects.forEach((project,index) => { %>
+          <tr <%= table.client && (index < (table.page-1)*table.size || index >= table.page*table.size) ? 'hidden' : '' %>>
+            <td class="record-primary"><a class="project-link" href="/projects/<%= project.id_project %>/reports">
               <strong><%= project.operator_name || 'Untitled project' %></strong>
-              <p><%= project.contract || '-' %> · <%= project.drillingrig || '-' %></p>
-              <div class="meta-row">
-                <span class="badge"><%= project.wellname || 'No well' %></span>
-                <span class="muted">Open reports →</span>
-              </div>
-            </a>
+              <small class="mobile-record-meta"><%= project.contract || '-' %> · <%= project.drillingrig || '-' %><br><%= project.wellname || 'No well' %></small>
+            </a></td><td class="record-secondary"><%= project.contract || '-' %></td><td class="record-secondary"><%= project.drillingrig || '-' %></td><td class="record-secondary"><%= project.wellname || '-' %></td><td class="record-secondary"><span class="muted">Not tracked</span></td><td class="record-actions"><div class="row-actions"><a class="secondary-button" href="/projects/<%= project.id_project %>/reports">Reports</a>
 
             <% if (canManage) { %>
-              <div class="row-actions">
                 <a class="secondary-button" href="/projects/<%= project.id_project %>/edit">Edit</a>
-                <form method="post" action="/projects/<%= project.id_project %>/delete" onsubmit="return confirm('Delete this project and all of its reports?')">
+                <details class="action-menu"><summary aria-label="More project actions">•••</summary><div class="action-menu-content">
+                <form method="post" action="/projects/<%= project.id_project %>/delete" data-confirm="Delete this project and all of its reports?">
                   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                   <button class="danger-button" type="submit">Delete</button>
                 </form>
-              </div>
+                </div></details>
             <% } %>
-          </article>
+          </div></td></tr>
         <% }) %>
-      </div>
+      </tbody></table></div>
     <% } %>
   </section>
+  <% if (typeof table !== 'undefined') { %><%- include('../partials/table-pagination', { table }) %><% } %>
 </main>
 
 <%- include('../partials/foot') %>

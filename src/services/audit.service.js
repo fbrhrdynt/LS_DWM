@@ -27,7 +27,7 @@ export function recordAudit({
         userId ? Number(userId) : null,
         clean(action, 120) || 'unknown',
         method ? clean(method, 12) : null,
-        path ? clean(path, 700) : null,
+        path ? clean(String(path).split('?')[0].replace(/(\/reset-password\/)[^/]+/, '$1[redacted]'), 700) : null,
         Number.isInteger(Number(statusCode)) ? Number(statusCode) : null,
         ipAddress ? clean(ipAddress, 100) : null,
         userAgent ? clean(userAgent, 500) : null,

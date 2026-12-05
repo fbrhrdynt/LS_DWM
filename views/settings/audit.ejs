@@ -8,7 +8,7 @@
       <h1>Audit trail</h1>
       <p class="muted">Recent authentication and data-change activity. Request bodies and passwords are never stored here.</p>
     </div>
-    <div class="heading-actions">
+    <div class="heading-actions"><a class="secondary-button" href="/settings/configuration">Configuration Data</a>
       <a class="secondary-button" href="/settings/report">Report</a>
       <a class="secondary-button" href="/settings/security">Security</a>
       <a class="secondary-button" href="/settings/system">System</a>
@@ -16,7 +16,7 @@
   </div>
 
   <section class="panel">
-    <form method="get" action="/settings/audit" class="audit-filter">
+    <form method="get" action="/settings/audit" class="audit-filter" data-instant-filter>
       <label>
         <span>Search</span>
         <input name="q" value="<%= filters.q %>" placeholder="Action, path, user...">
@@ -32,10 +32,10 @@
           <% }) %>
         </select>
       </label>
-      <div class="form-actions">
-        <button class="primary-button" type="submit">Filter</button>
-        <a class="secondary-button" href="/settings/audit">Reset</a>
-      </div>
+      <label>Action<select name="action"><option value="">All actions</option><% actions.forEach(row => { %><option <%= filters.action === row.action ? 'selected' : '' %>><%= row.action %></option><% }) %></select></label>
+      <label>Timestamp<select name="sort"><option value="newest" <%= table.sort === 'newest' ? 'selected' : '' %>>Newest first</option><option value="oldest" <%= table.sort === 'oldest' ? 'selected' : '' %>>Oldest first</option></select></label>
+      <label>Rows<select name="size"><% [10,25,50,100].forEach(size => { %><option <%= table.size === size ? 'selected' : '' %>><%= size %></option><% }) %></select></label>
+      <a class="secondary-button" data-instant-link href="/settings/audit">Reset</a>
     </form>
   </section>
 
@@ -44,12 +44,12 @@
       <table class="data-table audit-table">
         <thead>
           <tr>
-            <th>Time</th>
+            <th>Timestamp</th>
             <th>User</th>
             <th>Action</th>
             <th>Request</th>
             <th>Status</th>
-            <th>IP</th>
+            <th>IP Address</th>
           </tr>
         </thead>
         <tbody>
@@ -72,6 +72,7 @@
         </tbody>
       </table>
     </div>
+    <%- include('../partials/table-pagination', { table }) %>
   </section>
 </main>
 

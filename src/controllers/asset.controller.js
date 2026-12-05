@@ -1,5 +1,6 @@
 import { all, get, run, tableExists, transaction } from '../config/db.js';
 import { deleteStoredUpload } from '../services/file-storage.js';
+import { queryTable } from '../services/data-table.service.js';
 
 const MANAGERS = new Set(['MASTER', 'Supervisor']);
 function clean(value, max = 255) { return String(value ?? '').trim().slice(0, max); }
@@ -38,30 +39,31 @@ function validateAsset(body) {
   const status = clean(body.status, 50) || 'Active';
   const notes = clean(body.notes, 4000);
   const projectId = requireProject(body.id_project);
+  if (!['Active', 'Standby', 'Repair', 'Inactive'].includes(status)) throw new Error('Select a valid asset status.');
   if (!assetName) throw new Error('Asset name is required.');
   if (!companyAsset) throw new Error('Asset number is required.');
   if (!mfgSn) throw new Error('Manufacturer serial number is required.');
   return { assetName, companyAsset, mfgSn, status, notes, projectId };
 }
 
-function assetRows(user) {
-  const where = canManage(user) ? '' : 'WHERE a.id_project = ?';
-  const params = canManage(user) ? [] : [Number(user.id_project)];
-  return all(`
-    SELECT a.id, a.id_project, a.asset_name, a.mfg_sn, a.company_asset, a.status, a.notes,
-           p.contract, p.operator_name, p.drillingrig, p.wellname
-    FROM assets_list a
-    LEFT JOIN projects p ON p.id_project = a.id_project
-    ${where}
-    ORDER BY p.operator_name COLLATE NOCASE, a.asset_name COLLATE NOCASE, a.company_asset COLLATE NOCASE
-  `, params);
-}
-
-export function assetsIndex(req, res, next) {
+export function assetsIndex(req, res, next, feedback = {}) {
   try {
+    const projectId = Math.max(0, parseInt(req.query.project, 10) || 0);
+    const conditions = canManage(req.user) ? [] : ['a.id_project = ?'];
+    const params = canManage(req.user) ? [] : [Number(req.user.id_project)];
+    if (projectId) { conditions.push('a.id_project = ?'); params.push(projectId); }
+    const result = queryTable(req, {
+      select: 'a.id, a.id_project, a.asset_name, a.mfg_sn, a.company_asset, a.status, p.contract, p.operator_name, p.wellname',
+      from: 'FROM assets_list a LEFT JOIN projects p ON p.id_project = a.id_project',
+      conditions, params,
+      search: ['a.asset_name','a.company_asset','a.mfg_sn','p.operator_name'], allowClient:true,
+      sorts: {newest:'a.id DESC',oldest:'a.id ASC',asc:'a.asset_name COLLATE NOCASE ASC',desc:'a.asset_name COLLATE NOCASE DESC'}, id:'a.id',
+      statusColumn:'a.status',statuses:['Active','Standby','Repair','Inactive']
+    });
+    if (projectId) result.table.preserved = {project:projectId};
     res.render('assets/index', {
-      title: 'Assets', assets: assetRows(req.user), projects: accessibleProjects(req.user),
-      canManage: canManage(req.user), notice: clean(req.query.notice, 300), error: null, values: {}
+      title: 'Assets', assets: result.rows, table: result.table, projects: accessibleProjects(req.user),
+      canManage: canManage(req.user), notice: clean(req.query.notice, 300), error: null, values: {}, ...feedback
     });
   } catch (error) { next(error); }
 }
@@ -79,10 +81,7 @@ export function createAsset(req, res, next) {
     res.redirect('/assets?notice=' + encodeURIComponent('Asset created and assigned to project.'));
   } catch (error) {
     if (error instanceof Error && !String(error.message).includes('SQLITE')) {
-      return res.status(422).render('assets/index', {
-        title: 'Assets', assets: assetRows(req.user), projects: accessibleProjects(req.user),
-        canManage: canManage(req.user), notice: '', error: error.message, values: req.body
-      });
+      return assetsIndex(req, res.status(422), next, {notice:'',error:error.message,values:req.body});
     }
     next(error);
   }
@@ -119,7 +118,16 @@ export function updateAsset(req, res, next) {
       [input.projectId, input.assetName, input.mfgSn, input.companyAsset, input.status, input.notes || null, assetId]
     );
     res.redirect(`/assets/${assetId}?notice=` + encodeURIComponent('Asset updated.'));
-  } catch (error) { next(error); }
+  } catch (error) {
+    if (error instanceof Error && !String(error.message).includes('SQLITE')) {
+      const asset = get('SELECT * FROM assets_list WHERE id = ?', [Number(req.params.assetId)]);
+      if (asset) return res.status(422).render('assets/detail', {
+        title: asset.asset_name || 'Asset', asset: { ...asset, ...req.body, id: asset.id },
+        projects: accessibleProjects(req.user), canManage: canManage(req.user), notice: '', error: error.message
+      });
+    }
+    next(error);
+  }
 }
 
 export function deleteAsset(req, res, next) {

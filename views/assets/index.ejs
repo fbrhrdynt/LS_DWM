@@ -1,11 +1,11 @@
 <%- include('../partials/head') %>
 <%- include('../partials/nav') %>
 <main class="page">
-  <div class="page-heading"><div><p class="eyebrow">DWM</p><h1>Assets</h1><p class="muted">Simple asset register linked directly to a project / job.</p></div></div>
+  <div class="page-heading"><div><p class="eyebrow">Operations</p><h1>Assets</h1><p class="muted">Equipment assigned to projects and jobs.</p></div><% if (canManage) { %><button class="primary-button" type="button" data-open-create="createAsset" aria-controls="createAsset">+ Add Asset</button><% } %></div>
   <% if (notice) { %><div class="alert info"><%= notice %></div><% } %>
   <% if (error) { %><div class="alert error"><%= error %></div><% } %>
   <% if (canManage) { %>
-  <section class="panel"><div class="section-heading"><div><h2>Add asset</h2><p class="muted">Every asset is assigned to one project.</p></div></div>
+  <details class="panel create-drawer" id="createAsset" <%= error ? 'open' : '' %>><summary>Add asset</summary><div class="section-heading"><p class="muted">Every asset is assigned to one project.</p></div>
     <form method="post" action="/assets" class="form-grid"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label><span>Asset name</span><input name="asset_name" value="<%= values.asset_name || '' %>" required></label>
       <label><span>Asset number</span><input name="company_asset" value="<%= values.company_asset || '' %>" required></label>
@@ -15,11 +15,13 @@
       <label class="full-field"><span>Notes</span><textarea name="notes" rows="3" maxlength="4000"><%= values.notes || '' %></textarea></label>
       <div class="form-actions"><button class="primary-button" type="submit">Add asset</button></div>
     </form>
-  </section><% } %>
-  <section class="panel"><div class="section-heading"><div><h2>Asset list</h2><p class="muted"><%= assets.length %> asset(s)</p></div></div>
-    <% if (!assets.length) { %><div class="empty-state">No assets assigned.</div><% } else { %><div class="table-wrap"><table class="data-table"><thead><tr><th>Asset</th><th>Asset No.</th><th>Serial</th><th>Project / Job</th><th>Status</th><th></th></tr></thead><tbody>
-      <% assets.forEach(a => { %><tr><td><strong><%= a.asset_name %></strong></td><td><%= a.company_asset %></td><td><%= a.mfg_sn %></td><td><% if (a.id_project) { %><a class="text-link" href="/projects/<%= a.id_project %>/reports"><%= a.operator_name || 'Project' %><% if (a.wellname) { %> · <%= a.wellname %><% } %></a><% } else { %><span class="muted">Unassigned</span><% } %></td><td><span class="badge <%= a.status === 'Active' ? 'badge-success' : 'badge-muted' %>"><%= a.status || '-' %></span></td><td class="table-action"><a class="text-link" href="/assets/<%= a.id %>">Open →</a></td></tr><% }) %>
+  </details><% } %>
+  <section class="panel"><div class="section-heading"><div><h2>Asset list</h2><p class="muted"><span data-table-count><%= typeof table !== 'undefined' ? table.total : assets.length %></span> matching asset(s)</p></div></div>
+    <% if (typeof table !== 'undefined') { %><%- include('../partials/table-controls', { table }) %><% } %>
+    <% if (!assets.length) { %><div class="empty-state">No assets match these filters.</div><% } else { %><div class="table-wrap record-table-wrap" data-filter-list <%= typeof table !== 'undefined' && table.client ? 'data-small-table' : '' %>><table class="data-table record-table"><thead><tr><th>Asset</th><th>Asset No.</th><th>Serial</th><th>Project / Job</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+      <% assets.forEach((a,index) => { %><tr data-status="<%= a.status %>" <%= typeof table !== 'undefined' && table.client && (index < (table.page-1)*table.size || index >= table.page*table.size) ? 'hidden' : '' %>><td class="record-primary"><strong><%= a.asset_name %></strong><small class="mobile-record-meta"><%= a.company_asset %> · <%= a.mfg_sn %><br><%= a.operator_name || 'Unassigned' %> · <%= a.status || '-' %></small></td><td class="record-secondary"><%= a.company_asset %></td><td class="record-secondary"><%= a.mfg_sn %></td><td class="record-secondary"><% if (a.id_project) { %><a class="text-link" href="/projects/<%= a.id_project %>/reports"><%= a.operator_name || 'Project' %><% if (a.wellname) { %> · <%= a.wellname %><% } %></a><% } else { %><span class="muted">Unassigned</span><% } %></td><td class="record-secondary"><span class="badge <%= a.status === 'Active' ? 'badge-success' : 'badge-muted' %>"><%= a.status || '-' %></span></td><td class="record-actions"><a class="secondary-button" href="/assets/<%= a.id %>">Open</a></td></tr><% }) %>
     </tbody></table></div><% } %>
   </section>
+  <% if (typeof table !== 'undefined') { %><%- include('../partials/table-pagination', { table }) %><% } %>
 </main>
 <%- include('../partials/foot') %>

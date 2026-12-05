@@ -25,7 +25,7 @@ export function domainIntegrityIssues() {
   }
 
   const checks = [
-    ['users_project', `SELECT u.id_user, u.kode_login, u.id_project FROM xusers u LEFT JOIN projects p ON p.id_project=u.id_project WHERE u.id_project IS NOT NULL AND p.id_project IS NULL`, 'error', 'User assigned to missing project'],
+    ['users_project', `SELECT u.id_user, u.kode_login, u.id_project FROM xusers u LEFT JOIN projects p ON p.id_project=u.id_project WHERE u.level IN ('Operator', 'Staff') AND p.id_project IS NULL`, 'error', 'Project-scoped user assigned to missing project'],
     ['assets_project', `SELECT a.id, a.company_asset, a.id_project FROM assets_list a LEFT JOIN projects p ON p.id_project=a.id_project WHERE a.id_project IS NOT NULL AND p.id_project IS NULL`, 'error', 'Asset assigned to missing project'],
     ['assets_unassigned', `SELECT id, company_asset FROM assets_list WHERE id_project IS NULL`, 'warning', 'Asset is not assigned to a Project / Job'],
     ['assets_category', `SELECT a.id, a.company_asset, a.id_pm_category FROM assets_list a LEFT JOIN pm_categories c ON c.id=a.id_pm_category WHERE c.id IS NULL`, 'error', 'Asset compatibility category is missing'],

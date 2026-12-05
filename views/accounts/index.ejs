@@ -8,12 +8,13 @@
       <h1>Accounts</h1>
       <p class="muted">Manage access without exposing project data to unrelated users.</p>
     </div>
+    <button type="button" class="primary-button" data-open-create="createAccount" aria-controls="createAccount">+ Add Account</button>
   </div>
 
   <% if (notice) { %><div class="alert info"><%= notice %></div><% } %>
   <% if (error) { %><div class="alert error"><%= error %></div><% } %>
 
-  <section class="panel">
+  <details class="panel create-drawer" id="createAccount" <%= error ? 'open' : '' %>><summary>Add account</summary>
     <div class="section-heading">
       <div>
         <h2>Add account</h2>
@@ -75,19 +76,21 @@
         <button class="primary-button" type="submit">Add account</button>
       </div>
     </form>
-  </section>
+  </details>
 
   <section class="panel">
     <div class="section-heading">
       <div>
         <h2>Users</h2>
-        <p class="muted"><%= accounts.length %> account(s)</p>
+        <p class="muted"><span data-table-count><%= typeof table !== 'undefined' ? table.total : accounts.length %></span> matching account(s)</p>
       </div>
     </div>
 
-    <div class="responsive-list">
-      <% accounts.forEach(account => { %>
-        <article class="management-row">
+    <% if (typeof table !== 'undefined') { %><%- include('../partials/table-controls', { table }) %><% } %>
+    <% if (!accounts.length) { %><div class="empty-state">No users match these filters.</div><% } %>
+    <div class="responsive-list" data-filter-list <%= typeof table !== 'undefined' && table.client ? 'data-small-table' : '' %>>
+      <% accounts.forEach((account,index) => { %>
+        <article class="management-row" data-status="<%= account.level %>" <%= typeof table !== 'undefined' && table.client && (index < (table.page-1)*table.size || index >= table.page*table.size) ? 'hidden' : '' %>>
           <div class="management-main">
             <strong><%= account.employee_name %></strong>
             <p><%= account.employee_id %> · @<%= account.kode_login %></p>
@@ -115,7 +118,7 @@
                 </button>
               </form>
 
-              <form method="post" action="/accounts/<%= account.id_user %>/delete" onsubmit="return confirm('Delete this account?')">
+              <form method="post" action="/accounts/<%= account.id_user %>/delete" data-confirm="Delete this account?">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <button class="danger-button" type="submit">Delete</button>
               </form>
@@ -125,6 +128,7 @@
       <% }) %>
     </div>
   </section>
+  <% if (typeof table !== 'undefined') { %><%- include('../partials/table-pagination', { table }) %><% } %>
 </main>
 
 <%- include('../partials/foot') %>

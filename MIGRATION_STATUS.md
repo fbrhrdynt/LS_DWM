@@ -19,7 +19,7 @@ The Laravel rewrite is now intentionally scoped to **DWM Reports + Assets**.
 - Operator accounts are assigned to exactly one Project.
 - Operator saves mark a report **Pending validation**.
 - Supervisor/Admin validates the report.
-- Validated reports are closed to Operator access.
+- Validated reports remain visible to Operators; only editing is closed.
 - Supervisor/Admin can re-open a validated report for Operator editing.
 - Supervisor/Admin can always open/edit validated reports and their saves are auto-validated.
 - The blank initial report created with a new Project remains Draft until its first save.

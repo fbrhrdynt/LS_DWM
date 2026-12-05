@@ -2,44 +2,47 @@
 <%- include('../partials/nav') %>
 <main class="page">
   <div class="page-heading">
-    <div><p class="eyebrow">Settings</p><h1>System</h1><p class="muted">Production diagnostics, integrity and backup readiness.</p></div>
-    <div class="heading-actions"><a class="secondary-button" href="/settings/report">Report</a><a class="secondary-button" href="/settings/security">Security</a><a class="secondary-button" href="/settings/audit">Audit</a></div>
+    <div><h1>Admin Operations</h1><p class="muted">Email delivery, protected backups and application health.</p></div>
+    <div class="heading-actions"><a class="secondary-button" href="/settings/configuration">Configuration Data</a><a class="secondary-button" href="/settings/report">Report settings</a><a class="secondary-button" href="/settings/security">Security</a><a class="secondary-button" href="/settings/audit">Audit trail</a></div>
   </div>
-  <% if (notice) { %><div class="alert info"><%= notice %></div><% } %>
-
+  <% if (notice) { %><div class="alert info" role="status"><%= notice %></div><% } %>
   <section class="system-grid">
-    <article class="panel system-card"><span>SQLite</span><strong><%= diagnostics.integrity.sqlite.sqliteOk ? 'Healthy' : 'Problem' %></strong><small><%= diagnostics.database.display %></small></article>
-    <article class="panel system-card"><span>Integrity errors</span><strong><%= diagnostics.integrity.summary.errors %></strong><small><%= diagnostics.integrity.summary.warnings %> warning(s)</small></article>
-    <article class="panel system-card"><span>Uploads</span><strong><%= diagnostics.uploads.display %></strong><small>Local protected storage</small></article>
-    <article class="panel system-card"><span>Disk free</span><strong><%= diagnostics.disk ? diagnostics.disk.free : '-' %></strong><small><%= diagnostics.disk ? diagnostics.disk.total : '-' %> total</small></article>
-    <article class="panel system-card"><span>SMTP</span><strong><%= diagnostics.mail.configured ? 'Configured' : 'Not configured' %></strong><small><%= diagnostics.mail.host %></small></article>
-    <article class="panel system-card"><span>WebDAV</span><strong><%= diagnostics.webdav.configured ? 'Configured' : 'Not configured' %></strong><small><%= diagnostics.webdav.backupPath %></small></article>
+    <article class="panel system-card"><span>Database</span><strong><%= diagnostics.integrity.sqlite.sqliteOk ? 'Healthy' : 'Needs attention' %></strong><small><%= diagnostics.database.display %></small></article>
+    <article class="panel system-card"><span>Integrity errors</span><strong><%= diagnostics.integrity.summary.errors %></strong><small><%= diagnostics.integrity.summary.warnings %> warnings</small></article>
+    <article class="panel system-card"><span>Uploaded files</span><strong><%= diagnostics.uploads.display %></strong><small>Protected storage</small></article>
+    <article class="panel system-card"><span>Storage available</span><strong><%= diagnostics.disk ? diagnostics.disk.free : 'Unavailable' %></strong><small><%= diagnostics.disk ? diagnostics.disk.total + ' total' : 'Storage status could not be read' %></small></article>
   </section>
-
   <section class="panel">
-    <div class="section-heading"><div><h2>Integrity report</h2><p class="muted">Safe repair only creates missing report child rows and normalizes decimal report numbers. It never deletes orphan business data.</p></div></div>
-    <% if (!diagnostics.integrity.issues.length) { %><div class="alert info">No domain integrity issues found.</div><% } %>
-    <div class="integrity-list">
-      <% diagnostics.integrity.issues.forEach(item => { %>
-        <div class="integrity-row severity-<%= item.severity === 'error' ? 'critical' : 'warning' %>"><strong><%= item.code %></strong><span><%= item.count %> · <%= item.message %></span></div>
-      <% }) %>
-    </div>
-    <form method="post" action="/settings/system/repair" onsubmit="return confirm('Apply safe integrity repairs now?')"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="secondary-button" type="submit">Apply safe repair</button></form>
+    <div class="section-heading"><div><h2>Email service</h2><p class="muted">Tests use the server email service and your verified administrator email.</p></div><strong><%= latestEmail?.action === 'smtp.test.failure' ? 'Error' : diagnostics.mail.configured ? 'Configured' : 'Not configured' %></strong></div>
+    <% if (!diagnostics.mail.configured) { %><p class="muted">Ask the server administrator to configure the email service before testing.</p><% } %>
+    <% if (latestEmail) { %><p class="muted">Last test: <%= latestEmail.action === 'smtp.test.success' ? 'Accepted by mail server' : 'Failed' %> · <%= latestEmail.created_at %></p><% } %>
+    <% if (emailVerified) { %>
+      <p>Your account email is verified.</p>
+      <form method="post" action="/settings/system/smtp-test" data-operation="Sending SMTP test…"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="primary-button" type="submit" <%= !diagnostics.mail.configured ? 'disabled' : '' %>>Test SMTP Email</button></form>
+    <% } else { %>
+      <p class="muted">Verify ownership of your account email before sending a test.</p>
+      <form method="post" action="/settings/system/smtp-verify" data-operation="Sending verification email…"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="secondary-button" type="submit" <%= !diagnostics.mail.configured ? 'disabled' : '' %>>Send verification email</button></form>
+      <form method="post" action="/settings/system/smtp-confirm" class="filter-bar"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><label>Verification code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="6-digit code"></label><button class="secondary-button" type="submit">Verify email</button></form>
+    <% } %>
   </section>
-
   <section class="panel">
-    <div class="section-heading"><div><h2>Operations</h2><p class="muted">Recommended production commands.</p></div></div>
-    <pre class="config-sample">npm run backup:full
-npm run backup:verify -- backups/dwm-full-YYYY...
-npm run integrity:check
-npm run integrity:repair
-npm run integrity:repair -- --apply
-npm run release:check</pre>
-    <% if (diagnostics.webdav.configured) { %><form method="post" action="/settings/system/webdav-test"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="secondary-button" type="submit">Test WebDAV</button></form><% } %>
+    <% const success = operations.history.find(b => b.status === 'success'); const failure = operations.history.find(b => b.status === 'failed'); %>
+    <div class="section-heading"><div><h2>Backup service</h2><p class="muted">Encrypted archive with database, application files and uploads. Each backup is checked before success is recorded.</p></div></div>
+    <dl class="info-grid"><div><dt>Local backup</dt><dd id="backup-local"><%= success ? 'Success' : failure ? 'Failed' : 'No backup yet' %></dd></div><div><dt>Remote destination</dt><dd><%= operations.remote %></dd></div></dl>
+    <p class="muted">Keep a separate protected copy of the encryption key for recovery. Server credentials are excluded from archives.</p>
+    <form method="post" action="/settings/system/backup" data-backup-create><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="primary-button" type="submit" <%= operations.running ? 'disabled' : '' %>><%= operations.running ? 'Backup in progress' : 'Create Backup' %></button><span id="backup-feedback" class="operation-progress" role="status" aria-live="polite"></span></form>
   </section>
-
-  <section class="panel"><div class="section-heading"><div><h2>Recent backups</h2></div></div>
-    <% if (!diagnostics.backups.length) { %><p class="muted">No full backup found yet.</p><% } else { %><div class="simple-stack"><% diagnostics.backups.forEach(name=>{ %><code><%= name %></code><% }) %></div><% } %>
+  <section class="panel"><div class="section-heading"><h2>Backup history</h2></div>
+    <p id="backup-empty" class="muted" hidden>No backups yet. Create a backup to begin the history.</p>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable backup history"><table class="data-table backup-history"><thead><tr><th>Created</th><th>Size</th><th>Local Status</th><th>Remote Status</th><th>Integrity</th><th>Actions</th></tr></thead><tbody id="backup-history"></tbody></table></div>
+    <div class="list-toolbar"><button type="button" class="secondary-button" id="backup-previous">Previous</button><span id="backup-page" role="status"></span><button type="button" class="secondary-button" id="backup-next">Next</button></div>
+  </section>
+  <section class="panel">
+    <div class="section-heading"><h2>Integrity report</h2></div>
+    <% if (!diagnostics.integrity.issues.length) { %><p>No domain integrity issues found.</p><% } %>
+    <div class="integrity-list"><% diagnostics.integrity.issues.forEach(item => { %><div class="integrity-row severity-<%= item.severity === 'error' ? 'critical' : 'warning' %>"><strong><%= item.code %></strong><span><%= item.count %> · <%= item.message %></span></div><% }) %></div>
+    <form method="post" action="/settings/system/repair" data-confirm="Apply safe integrity repairs now?"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="secondary-button" type="submit">Apply safe repair</button></form>
   </section>
 </main>
+<script src="/static/js/operations.js?v=<%= assetVersion %>" defer></script>
 <%- include('../partials/foot') %>

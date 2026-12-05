@@ -6,9 +6,9 @@
     <div>
       <p class="eyebrow">Settings</p>
       <h1>PDF report settings</h1>
-      <p class="muted">Controls the fixed header used by every DWM Daily Report PDF.</p>
+      <p class="muted">Controls the company header used by every DWM Daily Report PDF.</p>
     </div>
-    <div class="heading-actions">
+    <div class="heading-actions"><a class="secondary-button" href="/settings/configuration">Configuration Data</a>
       <a class="secondary-button" href="/settings/security">Security</a>
       <a class="secondary-button" href="/settings/audit">Audit trail</a>
       <a class="secondary-button" href="/settings/system">System</a>
@@ -35,10 +35,10 @@
           name="report_title_template"
           maxlength="120"
           value="<%= settings.report_title_template %>"
-          placeholder="DWM DAILY REPORT NO. {report_no}"
+          placeholder="MUDAXIS DAILY REPORT NO. {report_no}"
           required
         >
-        <small>Example output: DWM DAILY REPORT NO. 3</small>
+        <small>Example output: MUDAXIS DAILY REPORT NO. 3</small>
       </label>
 
       <label class="full-field">
@@ -79,7 +79,7 @@
           placeholder="BSS ENGINEERS"
           required
         >
-        <small>Example: BSS ENGINEERS, DWM ENGINEERS, SOLIDS CONTROL ENGINEERS.</small>
+        <small>Example: FLUIDS ENGINEERS, SOLIDS CONTROL ENGINEERS.</small>
       </label>
 
       <label class="full-field">

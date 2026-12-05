@@ -16,7 +16,12 @@ storage/uploads/*
 !storage/uploads/.gitkeep
 storage/tmp/*
 !storage/tmp/.gitkeep
+storage/.mudaxis-backup.key
 
 backups/
 
 *.zip
+
+# Local evidence / scratch (contains production data)
+audit-evidence/
+test-email.js

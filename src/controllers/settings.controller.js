@@ -1,4 +1,4 @@
-import { all, get, run } from '../config/db.js';
+import { all, get, run, transaction } from '../config/db.js';
 import {
   deleteStoredUpload,
   fileExists,
@@ -62,12 +62,14 @@ export async function updateReportSettings(req, res, next) {
     const uploadedPath = req.file ? await normalizeUploadedLogo(req.file) : null;
     const removeLogo = String(req.body.remove_company_logo || '') === '1';
 
+    transaction(() => {
     setReportSetting('report_title_template', titleTemplate);
     setReportSetting('company_header_line_1', line1);
     setReportSetting('company_header_line_2', line2);
     setReportSetting('pdf_accent_color', accent.toUpperCase());
     setReportSetting('pdf_engineer_label', engineerLabel);
     setReportSetting('pdf_activity_label', activityLabel);
+    });
 
     if (uploadedPath) {
       setReportSetting('company_logo', uploadedPath);
@@ -118,7 +120,7 @@ export function companyLogo(req, res, next) {
       return res.status(404).send('Company logo not found');
     }
 
-    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.setHeader('Cache-Control', 'private, no-store');
     res.sendFile(absolute);
   } catch (error) {
     next(error);

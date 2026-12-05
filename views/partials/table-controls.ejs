@@ -1,0 +1,8 @@
+<form method="get" class="list-toolbar" data-instant-filter <%= table.client ? 'data-small-controls' : '' %>>
+  <% Object.entries(table.preserved || {}).forEach(([key,value]) => { %><input type="hidden" name="<%= key %>" value="<%= value %>"><% }) %>
+  <label>Search<input type="search" name="q" value="<%= table.q %>" placeholder="Search records"></label>
+  <% if (table.statuses.length) { %><label>Status<select name="status"><option value="">All statuses</option><% table.statuses.forEach(status => { %><option <%= table.status === status ? 'selected' : '' %>><%= status %></option><% }) %></select></label><% } %>
+  <label>Sort<select name="sort"><% table.sortOptions.forEach(sort => { %><option value="<%= sort %>" <%= table.sort === sort ? 'selected' : '' %>><%= ({newest:'Newest first',oldest:'Oldest first',asc:'Name A–Z',desc:'Name Z–A'})[sort] || sort %></option><% }) %></select></label>
+  <label>Rows<select name="size"><% (table.size === 5 ? [5,10,25,50,100] : [10,25,50,100]).forEach(size => { %><option <%= table.size === size ? 'selected' : '' %>><%= size %></option><% }) %></select></label>
+  <noscript><button type="submit">Update results</button></noscript>
+</form>

@@ -422,8 +422,8 @@
                   ><%= current %></textarea>
                 <% } else if (field.type === 'select') { %>
                   <select name="<%= field.name %>" <%= !canEdit ? 'disabled' : '' %>>
-                    <option value="">—</option>
-                    <% (field.options || []).forEach(option => {
+                    <option value="">-</option>
+                    <% (field.optionsKey ? dropdownOptions(field.optionsKey, current) : (field.options || [])).forEach(option => {
                       const optionValue = option && typeof option === 'object' ? option.value : option;
                       const optionLabel = option && typeof option === 'object' ? option.label : option;
                     %>

@@ -1,0 +1,5 @@
+<nav class="table-pagination" aria-label="Table pagination" data-table-pagination>
+  <span role="status"><%= table.total.toLocaleString('en-US') %> records · Page <%= table.page %> of <%= table.pages %></span>
+  <% if (table.page > 1) { %><a class="secondary-button" href="<%= table.pageUrl(table.page - 1) %>">Previous</a><% } %>
+  <% if (table.page < table.pages) { %><a class="secondary-button" href="<%= table.pageUrl(table.page + 1) %>">Next</a><% } %>
+</nav>

@@ -37,7 +37,7 @@ export function wellSummaryHeadings(rows = []) {
     'Date', 'Bit Size', 'Hole Open', 'Washout %', 'Mud Weight', 'Depth 1 Day Before',
     'Depth', 'Vol Hole Drilled', 'Avg ROP', 'Formation', 'Circulating Rate GPM',
     'HGS % Active', 'Active System Vol', 'LGS % Active', 'PV', 'YP', 'Sand Content',
-    'Chlorides', 'Mud Temp', 'Oil/Water Ratio', 'E-Stability', 'Fluid Type',
+    'Chlorides', 'Mud Temp', 'Oil/Water Ratio', 'E-Stability / MBT', 'Fluid Type',
     'Rig Activity', 'SG Base Fluid',
 
     `Cfuge - ${ids.cf1}\nOOC`, `Cfuge - ${ids.cf1}\nBowl RPM`,
@@ -87,7 +87,7 @@ export function mapWellSummaryRow(row) {
     value(row.depth1bef), value(row.curdepth), value(row.volholedrill), value(row.avgrop), '',
     value(row.cirrategpm), value(row.hgsactive), value(row.activesysvol), value(row.lgsactive),
     value(row.pv), value(row.yp), value(row.sandcontent), value(row.chlorides), value(row.mudtemp),
-    value(row.categories2), value(row.categories1), value(row.fluidtype), value(row.rigactivity),
+    value(row.categories1), value(row.categories2), value(row.fluidtype), value(row.rigactivity),
     value(row.sgbasefluid),
 
     value(row.rt_cf1_ooc), value(row.cf1_bowlspeed), value(row.cf1_bowlconv), value(row.cf1_feedsuc),

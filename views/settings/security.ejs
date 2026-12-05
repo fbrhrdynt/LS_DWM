@@ -6,9 +6,9 @@
     <div>
       <p class="eyebrow">Settings</p>
       <h1>Security</h1>
-      <p class="muted">Authentication, session and retention status for this DWM instance.</p>
+      <p class="muted">Authentication, session and retention status for MudAxis.</p>
     </div>
-    <div class="heading-actions">
+    <div class="heading-actions"><a class="secondary-button" href="/settings/configuration">Configuration Data</a>
       <a class="secondary-button" href="/settings/report">Report</a>
       <a class="secondary-button" href="/settings/audit">Audit trail</a>
       <a class="secondary-button" href="/settings/system">System</a>
@@ -45,17 +45,12 @@
   <section class="panel">
     <div class="section-heading">
       <div>
-        <h2>SMTP environment</h2>
-        <p class="muted">Configure these values in <code>/opt/dwm/.env</code>. Passwords are not shown in the browser.</p>
+        <h2>Email service</h2>
+        <p class="muted">Review email service status and send a test to your verified administrator email.</p>
       </div>
     </div>
 
-    <pre class="config-sample">SMTP_HOST=smtp.example.com
-SMTP_PORT=587
-SMTP_SECURE=false
-SMTP_USER=user@example.com
-SMTP_PASS=CHANGE_ME
-SMTP_FROM="DWM &lt;dwm@example.com&gt;"</pre>
+    <a class="secondary-button" href="/settings/system">Email service operations</a>
   </section>
 
   <section class="panel">
@@ -75,12 +70,11 @@ SMTP_FROM="DWM &lt;dwm@example.com&gt;"</pre>
   <section class="panel">
     <div class="section-heading">
       <div>
-        <h2>Full backup</h2>
-        <p class="muted">Run from SSH before deployment or major data changes:</p>
+        <h2>Backup service</h2>
+        <p class="muted">Create a private backup and review the latest backup results.</p>
       </div>
     </div>
-    <pre class="config-sample">cd /opt/dwm
-npm run backup:full</pre>
+    <a class="secondary-button" href="/settings/system">Backup service operations</a>
   </section>
 </main>
 

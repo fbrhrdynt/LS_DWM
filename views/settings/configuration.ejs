@@ -1,0 +1,125 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<main class="page config-page">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Settings</p>
+      <h1>Configuration Data</h1>
+      <p class="muted">Manage the dropdown choices used in the daily report form.</p>
+    </div>
+    <div class="heading-actions">
+      <a class="secondary-button" href="/settings/report">Report settings</a>
+      <a class="secondary-button" href="/settings/security">Security</a>
+      <a class="secondary-button" href="/settings/audit">Audit trail</a>
+      <a class="secondary-button" href="/settings/system">System</a>
+    </div>
+  </div>
+
+  <% if (notice) { %><div class="alert info" role="status"><%= notice %></div><% } %>
+  <% if (error) { %><div class="alert error" role="alert"><%= error %></div><% } %>
+
+  <section class="panel config-help">
+    <div>
+      <h2>How it works</h2>
+      <p class="muted"><strong>Label</strong> is what people pick in the form. <strong>Code</strong> is stored in the report and printed on the PDF and Excel exports, so it can't be changed after creation.</p>
+      <p class="muted">An option already used in reports can't be deleted. Deactivate it instead: it disappears from new choices, but old reports keep their value.</p>
+    </div>
+    <nav class="config-jump" aria-label="Configuration lists">
+      <% lists.forEach(list => { %>
+        <a href="#list-<%= list.key %>"><%= list.title %> <span><%= list.options.filter(o => o.active).length %></span></a>
+      <% }) %>
+    </nav>
+  </section>
+
+  <% lists.forEach(list => { %>
+    <section class="panel config-list" id="list-<%= list.key %>">
+      <div class="section-heading">
+        <div>
+          <h2><%= list.title %></h2>
+          <p class="muted"><%= list.description %></p>
+          <p class="config-used-in">Used in: <%= list.usedIn %></p>
+        </div>
+      </div>
+
+      <div class="table-wrap" tabindex="0" role="region" aria-label="<%= list.title %> options">
+        <table class="data-table config-table">
+          <thead>
+            <tr>
+              <th class="config-col-order">Order</th>
+              <th>Code</th>
+              <th>Label</th>
+              <% if (list.hasGroup) { %><th>Group</th><% } %>
+              <th>Status</th>
+              <th>Used</th>
+              <th class="config-col-actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% list.options.forEach((option, index) => { const formId = `edit-${option.id}`; %>
+              <tr class="<%= option.active ? '' : 'is-inactive' %>">
+                <td class="config-col-order">
+                  <div class="config-order">
+                    <form method="post" action="/settings/configuration/<%= list.key %>/options/<%= option.id %>/move">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="direction" value="up">
+                      <button class="icon-button" type="submit" aria-label="Move <%= option.label %> up" <%= index === 0 ? 'disabled' : '' %>>↑</button>
+                    </form>
+                    <form method="post" action="/settings/configuration/<%= list.key %>/options/<%= option.id %>/move">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="direction" value="down">
+                      <button class="icon-button" type="submit" aria-label="Move <%= option.label %> down" <%= index === list.options.length - 1 ? 'disabled' : '' %>>↓</button>
+                    </form>
+                  </div>
+                </td>
+                <td><code class="config-code"><%= option.value %></code></td>
+                <td>
+                  <form id="<%= formId %>" method="post" action="/settings/configuration/<%= list.key %>/options/<%= option.id %>/update"><input type="hidden" name="_csrf" value="<%= csrfToken %>"></form>
+                  <input form="<%= formId %>" name="label" value="<%= option.label %>" maxlength="120" required aria-label="Label for <%= option.value %>">
+                </td>
+                <% if (list.hasGroup) { %>
+                  <td>
+                    <% if (option.system) { %>
+                      <span class="muted" title="Built-in fluid types keep their group because Active Mud formulas depend on it."><%= list.groups[option.group] || '-' %></span>
+                    <% } else { %>
+                      <select form="<%= formId %>" name="group" aria-label="Group for <%= option.value %>">
+                        <% Object.entries(list.groups).forEach(([gKey, gLabel]) => { %><option value="<%= gKey %>" <%= option.group === gKey ? 'selected' : '' %>><%= gLabel %></option><% }) %>
+                      </select>
+                    <% } %>
+                  </td>
+                <% } %>
+                <td><span class="badge <%= option.active ? 'badge-success' : 'badge-muted' %>"><%= option.active ? 'Active' : 'Inactive' %></span></td>
+                <td class="config-usage"><%= option.usage ? option.usage : '–' %></td>
+                <td class="config-col-actions">
+                  <div class="row-actions">
+                    <button class="secondary-button" type="submit" form="<%= formId %>">Save</button>
+                    <form method="post" action="/settings/configuration/<%= list.key %>/options/<%= option.id %>/active">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="active" value="<%= option.active ? '0' : '1' %>">
+                      <button class="secondary-button" type="submit"><%= option.active ? 'Deactivate' : 'Activate' %></button>
+                    </form>
+                    <% if (!option.usage) { %>
+                      <form method="post" action="/settings/configuration/<%= list.key %>/options/<%= option.id %>/delete" data-confirm="Delete &quot;<%= option.label %>&quot;?">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <button class="danger-button" type="submit">Delete</button>
+                      </form>
+                    <% } %>
+                  </div>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+
+      <form class="config-add" method="post" action="/settings/configuration/<%= list.key %>/options">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <label><span>New label</span><input name="label" maxlength="120" required placeholder="e.g. DE-1000 VFD"></label>
+        <label><span>Code <small class="muted">(optional, made from the label if empty)</small></span><input name="value" maxlength="60" placeholder="e.g. 1000VFD" pattern="[A-Za-z0-9][A-Za-z0-9 &amp;._/\-]*"></label>
+        <% if (list.hasGroup) { %>
+          <label><span>Group</span><select name="group" required><% Object.entries(list.groups).forEach(([gKey, gLabel]) => { %><option value="<%= gKey %>"><%= gLabel %></option><% }) %></select></label>
+        <% } %>
+        <button class="primary-button" type="submit">Add option</button>
+      </form>
+    </section>
+  <% }) %>
+</main>
+
+<%- include('../partials/foot') %>

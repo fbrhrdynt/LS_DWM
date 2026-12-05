@@ -88,7 +88,7 @@ export async function login(req, res, next) {
       statusCode: 302
     });
 
-    const safeTarget = returnTo.startsWith('/') && !returnTo.startsWith('//')
+    const safeTarget = returnTo.startsWith('/') && !returnTo.startsWith('//') && !/[\\\r\n]/.test(returnTo)
       ? returnTo
       : '/dashboard';
 

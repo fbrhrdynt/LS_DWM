@@ -96,3 +96,21 @@ if (pages !== 1) throw new Error(`Expected exactly 1 PDF page, got ${pages}`);
 if (buffer.length < 10000) throw new Error(`PDF output unexpectedly small: ${buffer.length} bytes`);
 console.log(`PDF layout check: OK (1 page, ${buffer.length} bytes)`);
 fs.rmSync(output, { force: true });
+
+// Long activity content must survive the compact page in a readable appendix.
+const longChunks = [];
+const longStream = new PassThrough();
+longStream.setHeader = () => {};
+longStream.on('data', chunk => longChunks.push(chunk));
+const longDone = new Promise((resolve, reject) => { longStream.on('finish', resolve); longStream.on('error', reject); });
+pipeDailyReportPdf(longStream, {
+  project: { id_project: 1, operator_name: 'Audit', contract: 'QA', drillingrig: 'Rig' },
+  report: { id_wellinfo: 1, urut: '1', wellname: 'Well', curdate: '2026-10-26' },
+  details: {}, retort: {}, desander: {}, desilter: {}, bypassed: {}, dailyWaste: {}, personnel: {},
+  additional: { rigactivity: 'Long rig activity text for operational reporting. '.repeat(100), bssactivity: 'Long DWM activity text that must remain available. '.repeat(100) }
+});
+await longDone;
+const longPdf = Buffer.concat(longChunks).toString('latin1');
+const longPages = (longPdf.match(/\/Type\s*\/Page\b/g) || []).length;
+if (longPages < 2) throw new Error('Long activities must produce continuation pages.');
+console.log(`PDF long activity check: OK (${longPages} pages)`);

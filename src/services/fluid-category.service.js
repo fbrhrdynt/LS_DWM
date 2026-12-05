@@ -1,3 +1,5 @@
+import { optionGroup, optionLabel } from './config-options.service.js';
+
 export const FLUID_TYPE_OPTIONS = Object.freeze([
   { value: 'WB-SW', label: 'Sea Water' },
   { value: 'WB-WB', label: 'Water Base' },
@@ -9,9 +11,15 @@ export const FLUID_TYPE_OPTIONS = Object.freeze([
 
 const WATER_CODES = new Set(['WB-SW', 'WB-WB', 'WB-WBH']);
 
+// Labels and water/oil groups come from Settings → Configuration Data
+// (list "fluid_type"); the constants above are the seed and the fallback.
 export function fluidTypeName(code) {
-  const match = FLUID_TYPE_OPTIONS.find(item => item.value === String(code || ''));
-  return match?.label || String(code || '');
+  return optionLabel('fluid_type', code) || String(code || '');
+}
+
+export function isWaterBased(code) {
+  const group = optionGroup('fluid_type', code);
+  return group ? group === 'water' : WATER_CODES.has(String(code || ''));
 }
 
 export function resolveFluidCode(details = {}) {
@@ -20,7 +28,7 @@ export function resolveFluidCode(details = {}) {
 
 export function activeMudCategoryMeta(details = {}) {
   const code = resolveFluidCode(details);
-  const water = WATER_CODES.has(code);
+  const water = isWaterBased(code);
 
   if (water) {
     return {

@@ -1,16 +1,44 @@
 <%- include('../partials/head') %>
 <%- include('../partials/nav') %>
 <main class="page">
-  <div class="page-heading"><div><p class="eyebrow">Overview</p><h1>Dashboard</h1></div><p class="muted">Signed in as <strong><%= user.level %></strong></p></div>
-  <section class="stats-grid" aria-label="Summary">
-    <article class="stat-card"><span>Projects</span><strong><%= stats.projects %></strong></article>
-    <article class="stat-card"><span>Reports</span><strong><%= stats.reports %></strong></article>
-    <article class="stat-card"><span>Assets</span><strong><%= stats.assets %></strong></article>
-    <article class="stat-card"><span>Pending validation</span><strong><%= stats.pending %></strong></article>
-    <article class="stat-card"><span>Validated</span><strong><%= stats.validated %></strong></article>
+  <div class="page-heading"><div><h1>Dashboard</h1><p class="muted">Drilling fluids operations and report handover<%= manager ? '' : ' · Your assigned project' %></p></div><a class="primary-button" href="/projects">View projects</a></div>
+  <section class="stats-grid dashboard-stats" aria-label="Operational summary">
+    <% [['Total projects', stats.projects,'projects','M3 7l9-4 9 4-9 4z M3 12l9 4 9-4 M3 17l9 4 9-4'], ['Total reports', stats.reports,'reports','M6 3h9l4 4v14H6z M14 3v5h5 M9 12h7 M9 16h7'], ['Validated reports', stats.validated,'validated','M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z M8 12l3 3 5-6'], ['Pending validation', stats.pending,'pending','M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 7v6l4 2'], ['Assigned assets', stats.assets,'assets','M4 8h16v12H4z M8 8V4h8v4 M4 13h16 M10 11v4h4v-4']].forEach(([label, value,tone,path]) => { %>
+    <article class="stat-card kpi-<%= tone %>"><svg class="kpi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="<%= path %>"/></svg><span><%= label %></span><strong><%= Number(value).toLocaleString('en-US') %></strong></article>
+    <% }) %>
   </section>
-  <section class="panel"><div class="section-heading"><div><h2>Recent reports</h2><p class="muted"><%= manager ? 'Supervisor/Admin can validate or re-open reports.' : 'Validated reports are closed until a Supervisor/Admin re-opens them.' %></p></div></div>
-    <div class="responsive-list"><% recent.forEach(r => { const closed = !manager && r.validation_status === 'VALIDATED'; %><article class="management-row"><div class="management-main"><strong>Report <%= formatReportNo(r.urut, r.id_wellinfo) %> · <%= r.wellname || '-' %></strong><p><%= r.operator_name %> · <%= r.curdate || '-' %></p><div class="meta-row"><span class="badge <%= r.validation_status === 'VALIDATED' ? 'badge-success' : r.validation_status === 'PENDING' ? 'badge-warning' : 'badge-muted' %>"><%= r.validation_status === 'PENDING' ? 'Pending validation' : r.validation_status === 'VALIDATED' ? 'Validated' : 'Draft' %></span></div></div><div class="row-actions"><% if (!closed) { %><a class="secondary-button" href="/projects/<%= r.id_project %>/reports/<%= r.id_wellinfo %>">Open</a><% } else { %><span class="muted">Closed</span><% } %></div></article><% }) %></div>
+  <p class="analytics-scope muted">Totals cover all accessible records. Projects have no lifecycle status recorded.</p>
+  <div class="analytics-grid">
+    <section class="panel chart-panel" aria-labelledby="statusTitle">
+      <div class="section-heading"><h2 id="statusTitle">Reports by status</h2><span class="muted">All time</span></div>
+      <% if (!stats.reports) { %><div class="empty-state">No reports yet. Open a project to create a report.</div><% } else { %>
+      <% const colors = {VALIDATED:'#087f83',PENDING:'#17679b',DRAFT:'#76899b'}; let offset=0; %>
+      <div class="status-visual"><svg class="status-donut" viewBox="0 0 160 160" role="img" aria-label="<%= stats.reports %> reports by status. Counts and percentages in legend.">
+        <% statuses.forEach(row => { const portion=Number(row.total)/stats.reports*100; %><circle cx="80" cy="80" r="60" fill="none" stroke="<%= colors[row.status] || '#89632d' %>" stroke-width="18" pathLength="100" stroke-dasharray="<%= portion %> <%= 100-portion %>" stroke-dashoffset="<%= -offset %>" transform="rotate(-90 80 80)"/><% offset+=portion; }) %>
+        <text x="80" y="78" text-anchor="middle" class="donut-total"><%= Number(stats.reports).toLocaleString('en-US') %></text><text x="80" y="97" text-anchor="middle" class="donut-label">reports</text>
+      </svg><ul class="status-legend"><% statuses.forEach(row => { %><li><span class="legend-key" style="background:<%= colors[row.status] || '#89632d' %>"></span><span><%= ({VALIDATED:'Validated',PENDING:'Pending validation',DRAFT:'Draft'})[row.status] || row.status %></span><strong><%= Number(row.total).toLocaleString('en-US') %></strong><small><%= (Number(row.total)/stats.reports*100).toFixed(1) %>%</small></li><% }) %></ul></div><% } %>
+    </section>
+    <section class="panel chart-panel" aria-labelledby="activityTitle">
+      <div class="section-heading"><h2 id="activityTitle">Report activity</h2><form class="analytics-range" data-instant-filter method="get" action="/dashboard"><label for="activityRange" class="sr-only">Activity date range</label><select id="activityRange" name="range"><% [30,90,365].forEach(days => { %><option value="<%= days %>" <%= analytics.range === days ? 'selected' : '' %>>Last <%= days %> days</option><% }) %></select><span role="status" class="analytics-loading" hidden>Loading…</span></form></div>
+      <% const activityTotal = analytics.activity.reduce((sum, item) => sum + item.total, 0); const activityMax = Math.max(1, ...analytics.activity.map(item => item.total)); %>
+      <p class="muted chart-note"><%= activityTotal %> reports by report date · <%= analytics.bucketDays %>-day intervals</p>
+      <% if (!activityTotal) { %><div class="empty-state">No reports dated within this range. Choose a longer period.</div><% } else { %>
+      <svg class="activity-chart" viewBox="0 0 480 145" role="img" aria-labelledby="activityDescription"><title id="activityDescription">Report counts from <%= analytics.startDate %> to <%= analytics.endDate %>. Expand activity values for exact counts.</title><line x1="4" y1="120" x2="476" y2="120" class="chart-baseline"/>
+      <% analytics.activity.forEach((item, index) => { const step = 472 / analytics.activity.length; const height = item.total / activityMax * 95; %><rect x="<%= 6 + index * step %>" y="<%= 120 - height %>" width="<%= step - 8 %>" height="<%= height %>" class="activity-bar"><title><%= item.date %>: <%= item.total %> reports</title></rect><% if (item.total) { %><text x="<%= 6 + index * step + (step-8)/2 %>" y="<%= 114-height %>" text-anchor="middle"><%= item.total %></text><% } %><% }) %>
+      <text x="5" y="140"><%= analytics.startDate %></text><text x="475" y="140" text-anchor="end"><%= analytics.endDate %></text></svg>
+      <details class="chart-values"><summary>Activity values</summary><dl><% analytics.activity.forEach(item => { %><div><dt>From <%= item.date %></dt><dd><%= item.total %> reports</dd></div><% }) %></dl></details><% } %>
+    </section>
+    <% [['Projects by operator', analytics.operators, 'No projects available.'], ['Assets by status', analytics.distribution, 'No assets available. Add assets to track their distribution.']].forEach(([heading, rows, empty]) => { const max = Math.max(1, ...rows.map(row => Number(row.total))); %>
+    <section class="panel chart-panel"><div class="section-heading"><h2><%= heading %></h2><span class="muted">All time<%= rows.length === 8 ? ' · Top 8' : '' %></span></div>
+      <% if (!rows.length) { %><div class="empty-state"><%= empty %></div><% } else { %><div class="bar-chart"><% rows.forEach(row => { %><div class="chart-row"><div class="chart-caption"><span><%= row.label %></span><strong><%= row.total %></strong></div><div class="chart-track"><span class="chart-fill" style="width:<%= Number(row.total) / max * 100 %>%"></span></div></div><% }) %></div><% } %>
+    </section><% }) %>
+  </div>
+  <section class="panel"><div class="section-heading"><div><h2>Recent reports</h2><p class="muted"><%= manager ? 'Review operational reports and complete validation.' : 'Validated reports remain available to view and download.' %></p></div><a class="text-link" href="/reports">View all reports</a></div>
+    <%- include('../partials/table-controls', { table }) %>
+    <% if (!recent.length) { %><div class="empty-state">No daily reports available. Open a project to create a report.</div><% } %>
+    <div class="table-wrap record-table-wrap"><table class="data-table record-table"><thead><tr><th>Report</th><th>Project / Client</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead><tbody><% recent.forEach(r => { %><tr><td class="record-primary"><strong>Report <%= formatReportNo(r.urut,r.id_wellinfo) %> · <%= r.wellname || 'Unnamed well' %></strong><small class="mobile-record-meta"><%= r.operator_name %> · <%= r.curdate || 'Date not set' %><br><%= r.validation_status === 'PENDING' ? 'Pending validation' : r.validation_status || 'Draft' %></small></td><td class="record-secondary"><%= r.operator_name %><small class="cell-note"><%= r.contract %></small></td><td class="record-secondary"><%= r.curdate || '-' %></td><td class="record-secondary"><span class="badge <%= r.validation_status === 'VALIDATED' ? 'badge-success' : r.validation_status === 'PENDING' ? 'badge-warning' : 'badge-muted' %>"><%= r.validation_status === 'PENDING' ? 'Pending validation' : r.validation_status || 'Draft' %></span></td><td class="record-actions"><a class="secondary-button" href="/projects/<%= r.id_project %>/reports/<%= r.id_wellinfo %>">Open</a></td></tr><% }) %></tbody></table></div>
+    <%- include('../partials/table-pagination', { table }) %>
   </section>
 </main>
+<script src="/static/js/dashboard.js?v=<%= assetVersion %>" defer></script>
 <%- include('../partials/foot') %>

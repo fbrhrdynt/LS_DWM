@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
-import { all, get, run } from '../config/db.js';
+import { all, get, run, transaction } from '../config/db.js';
 import { bumpSessionVersion } from '../services/security.service.js';
+import { queryTable } from '../services/data-table.service.js';
 
 const LEVELS = new Set(['MASTER', 'Supervisor', 'Operator', 'Staff']);
 const PROJECT_SCOPED_LEVELS = new Set(['Operator', 'Staff']);
@@ -81,36 +82,22 @@ function activeMasterCount() {
   )?.total ?? 0);
 }
 
-function listRows() {
-  return all(
-    `SELECT
-       u.id_user,
-       u.employee_id,
-       u.employee_name,
-       u.email,
-       u.kode_login,
-       u.level,
-       u.id_project,
-       u.status,
-       p.operator_name,
-       p.drillingrig
-     FROM xusers u
-     LEFT JOIN projects p ON p.id_project = u.id_project
-     ORDER BY
-       CASE u.level WHEN 'MASTER' THEN 0 WHEN 'Supervisor' THEN 1 ELSE 2 END,
-       u.employee_name COLLATE NOCASE`
-  );
-}
-
-export function accountsIndex(req, res, next) {
+export function accountsIndex(req, res, next, feedback = {}) {
   try {
+    const result = queryTable(req, {
+      select:'u.id_user,u.employee_id,u.employee_name,u.email,u.kode_login,u.level,u.id_project,u.status,p.operator_name,p.drillingrig',
+      from:'FROM xusers u LEFT JOIN projects p ON p.id_project=u.id_project',
+      search:['u.employee_name','u.employee_id','u.kode_login','u.email','p.operator_name'], allowClient:true,
+      sorts:{newest:'u.id_user DESC',oldest:'u.id_user ASC',asc:'u.employee_name COLLATE NOCASE ASC',desc:'u.employee_name COLLATE NOCASE DESC'},id:'u.id_user',
+      statusColumn:'u.level',statuses:['MASTER','Supervisor','Operator','Staff']
+    });
     res.render('accounts/index', {
       title: 'Accounts',
-      accounts: listRows(),
+      accounts: result.rows, table: result.table,
       projects: getProjects(),
       error: null,
       values: {},
-      notice: clean(req.query.notice, 300)
+      notice: clean(req.query.notice, 300), ...feedback
     });
   } catch (error) {
     next(error);
@@ -124,6 +111,8 @@ export async function createAccount(req, res, next) {
     ensureUnique(input);
     const projectId = resolveProject(input.level, values.id_project);
     const passwordHash = await bcrypt.hash(input.password, 12);
+    // Hashing yields to other requests; re-check before the synchronous insert.
+    ensureUnique(input);
 
     run(
       `INSERT INTO xusers
@@ -143,14 +132,7 @@ export async function createAccount(req, res, next) {
     res.redirect('/accounts?notice=' + encodeURIComponent('Account created successfully.'));
   } catch (error) {
     if (error instanceof Error && !String(error.message).includes('SQLITE')) {
-      return res.status(422).render('accounts/index', {
-        title: 'Accounts',
-        accounts: listRows(),
-        projects: getProjects(),
-        error: error.message,
-        values: req.body,
-        notice: ''
-      });
+      return accountsIndex(req, res.status(422), next, {notice:'',error:error.message,values:req.body});
     }
     next(error);
   }
@@ -289,7 +271,10 @@ export function toggleAccountStatus(req, res, next) {
     }
 
     const nextStatus = account.status === 'Y' ? 'N' : 'Y';
-    run('UPDATE xusers SET status = ? WHERE id_user = ?', [nextStatus, accountId]);
+    transaction(() => {
+      run('UPDATE xusers SET status = ? WHERE id_user = ?', [nextStatus, accountId]);
+      bumpSessionVersion(accountId);
+    });
 
     res.redirect('/accounts?notice=' + encodeURIComponent(
       `${account.employee_name} is now ${nextStatus === 'Y' ? 'active' : 'inactive'}.`

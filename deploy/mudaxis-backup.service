@@ -1,0 +1,15 @@
+[Unit]
+Description=MudAxis verified encrypted local and remote backup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/opt/dwm
+ExecStart=/home/ubuntu/.nvm/versions/node/v22.23.2/bin/node /opt/dwm/scripts/scheduled-operations-backup.js
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+TimeoutStartSec=15min
+

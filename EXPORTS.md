@@ -5,7 +5,7 @@
 - `GET /projects/:projectId/reports/:wellId/pdf`
 - `GET /projects/:projectId/reports/:wellId/pdf?download=1`
 
-PDF access follows report validation rules. Operators cannot render a validated report until Supervisor/Admin re-opens it. Supervisor/Admin can always render it.
+PDF access follows report validation rules. Operators can view and download validated reports; editing stays frozen until Supervisor/Admin re-opens it. Supervisor/Admin can always render it.
 
 The PDF is generated server-side and preserves the compact A4 portrait report layout.
 

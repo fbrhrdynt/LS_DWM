@@ -24,6 +24,7 @@ export function getReportSettings() {
   for (const row of rows) {
     if (Object.hasOwn(values, row.key)) values[row.key] = row.value ?? '';
   }
+  if (!String(values.report_title_template).trim()) values.report_title_template = DEFAULT_REPORT_SETTINGS.report_title_template;
   return values;
 }
 

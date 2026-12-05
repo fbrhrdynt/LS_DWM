@@ -12,6 +12,7 @@ import {
 import { deleteProjectTree } from '../services/relational-cleanup.service.js';
 import { formatReportNumber } from '../services/report-sequence.js';
 import { getReportSettings } from '../services/report-settings.service.js';
+import { queryTable } from '../services/data-table.service.js';
 
 const PROJECT_MANAGERS = new Set(['MASTER', 'Supervisor']);
 
@@ -47,28 +48,17 @@ function validateProjectInput(body) {
   return { contract, operatorName, drillingrig, wellname };
 }
 
-function accessibleProjects(user) {
-  if (canManageProjects(user)) {
-    return all(
-      `SELECT id_project, contract, operator_name, drillingrig, wellname, logo
-       FROM projects
-       ORDER BY updated_at DESC, id_project DESC`
-    );
-  }
-
-  return all(
-    `SELECT id_project, contract, operator_name, drillingrig, wellname, logo
-     FROM projects
-     WHERE id_project = ?
-     LIMIT 1`,
-    [user.id_project]
-  );
-}
-
 function renderProjectIndex(req, res, { error = null, values = {} } = {}) {
+  const result = queryTable(req, {
+    select: 'id_project, contract, operator_name, drillingrig, wellname, logo', from: 'FROM projects',
+    conditions: canManageProjects(req.user) ? [] : ['id_project = ?'],
+    params: canManageProjects(req.user) ? [] : [req.user.id_project],
+    search: ['operator_name', 'contract', 'drillingrig', 'wellname'], allowClient: true,
+    sorts: { newest: 'updated_at DESC', oldest: 'updated_at ASC', asc: 'operator_name COLLATE NOCASE ASC', desc: 'operator_name COLLATE NOCASE DESC' }, id: 'id_project'
+  });
   res.render('projects/index', {
     title: 'Projects',
-    projects: accessibleProjects(req.user),
+    projects: result.rows, table: result.table,
     canManage: canManageProjects(req.user),
     error,
     values,
@@ -292,22 +282,17 @@ export function projectReports(req, res, next) {
     );
     if (!project) return res.status(404).render('errors/404', { title: 'Project not found' });
 
-    const reports = all(
-      `SELECT w.id_wellinfo, w.curdate, w.platform, w.wellname, w.spud_date, w.location, w.urut, w.lockreport,
-              w.validation_status, w.created_by_user_id, w.submitted_at, w.validated_by_user_id, w.validated_at,
-              creator.employee_name AS created_by_name, validator.employee_name AS validated_by_name
-       FROM wellinfo w
-       LEFT JOIN xusers creator ON creator.id_user = w.created_by_user_id
-       LEFT JOIN xusers validator ON validator.id_user = w.validated_by_user_id
-       WHERE w.id_project = ?
-       ORDER BY w.curdate DESC, CAST(w.urut AS INTEGER) DESC, w.id_wellinfo DESC`, [projectId]
-    );
+    const reportResult = queryTable(req, { select: `w.id_wellinfo, w.curdate, w.platform, w.wellname, w.urut, w.validation_status`,
+      from: 'FROM wellinfo w', conditions: ['w.id_project = ?'], params: [projectId],
+      search: ['w.wellname', 'CAST(w.urut AS TEXT)'], sorts: {newest:'w.curdate DESC',oldest:'w.curdate ASC'}, id:'w.id_wellinfo',
+      statusColumn: "COALESCE(w.validation_status, 'DRAFT')", statuses: ['DRAFT','PENDING','VALIDATED'] });
+    const reports = reportResult.rows;
     const assets = all(
       `SELECT id, asset_name, company_asset, mfg_sn, status
-       FROM assets_list WHERE id_project = ? ORDER BY asset_name COLLATE NOCASE`, [projectId]
+       FROM assets_list WHERE id_project = ? ORDER BY asset_name COLLATE NOCASE LIMIT 10`, [projectId]
     );
     res.render('projects/reports', {
-      title: project.operator_name || 'Project reports', project, reports, assets,
+      title: project.operator_name || 'Project reports', project, reports, assets, table: reportResult.table,
       isManager: canManageProjects(req.user), notice: clean(req.query.notice, 300)
     });
   } catch (error) { next(error); }

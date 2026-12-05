@@ -1,0 +1,22 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+<main class="page">
+  <div class="page-heading"><div><h1>Reports</h1><p class="muted">Daily drilling fluids records and validation.</p></div><a class="secondary-button" href="/projects">Projects</a></div>
+  <section class="panel">
+    <form method="get" action="/reports" class="list-toolbar" data-instant-filter>
+      <label>Search reports<input type="search" name="q" value="<%= filters.query %>" placeholder="Report, client or well"></label>
+      <label>Status<select name="status"><option value="">All statuses</option><% for (const [value, label] of [['DRAFT','Draft'],['PENDING','Pending validation'],['VALIDATED','Validated']]) { %><option value="<%= value %>" <%= filters.status === value ? 'selected' : '' %>><%= label %></option><% } %></select></label>
+      <label>Project<select name="project"><option value="">All projects</option><% projects.forEach(p => { %><option value="<%= p.id_project %>" <%= filters.project === String(p.id_project) ? 'selected' : '' %>><%= p.operator_name %> · <%= p.contract %></option><% }) %></select></label>
+      <label>Report date<select name="sort"><option value="newest" <%= filters.sort === 'newest' ? 'selected' : '' %>>Newest first</option><option value="oldest" <%= filters.sort === 'oldest' ? 'selected' : '' %>>Oldest first</option></select></label>
+      <label>Rows<select name="size"><% [10,25,50,100].forEach(size => { %><option <%= filters.size === size ? 'selected' : '' %>><%= size %></option><% }) %></select></label><a class="text-link" data-instant-link href="/reports">Clear</a>
+    </form>
+    <% if (!reports.length) { %><div class="empty-state">No reports match these filters.</div><% } else { %>
+    <div class="table-wrap record-table-wrap"><table class="data-table record-table report-table"><thead><tr><th>Report</th><th>Client / Project</th><th>Report date</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+      <% reports.forEach(report => { const base = `/projects/${report.id_project}/reports/${report.id_wellinfo}`; %>
+      <tr><td class="record-primary"><strong>Report <%= formatReportNo(report.urut, report.id_wellinfo) %> · <%= report.wellname || '-' %></strong><small class="mobile-record-meta"><%= report.operator_name || '-' %> · <%= report.curdate || '-' %><br><%= report.validation_status === 'VALIDATED' ? 'Validated' : report.validation_status === 'PENDING' ? 'Pending validation' : 'Draft' %></small></td><td class="record-secondary"><%= report.operator_name || '-' %><small class="cell-note"><%= report.contract || '-' %></small></td><td class="record-secondary"><%= report.curdate || '-' %></td><td class="record-secondary"><span class="badge <%= report.validation_status === 'VALIDATED' ? 'badge-success' : report.validation_status === 'PENDING' ? 'badge-warning' : 'badge-muted' %>"><%= report.validation_status === 'VALIDATED' ? 'Validated' : report.validation_status === 'PENDING' ? 'Pending validation' : 'Draft' %></span></td><td class="record-actions"><div class="row-actions compact-actions"><a class="secondary-button compact-button" href="<%= base %>">Open</a><% if (manager && report.validation_status !== 'VALIDATED') { %><form method="post" action="<%= base %>/validate"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="primary-button compact-button" type="submit">Validate</button></form><% } %></div></td></tr>
+      <% }) %>
+    </tbody></table></div><% } %>
+    <div class="row-actions" data-table-pagination><p class="muted" role="status"><%= total %> reports · Page <%= page %> of <%= pages %></p><% if (page > 1) { %><a class="secondary-button" href="<%= pageUrl(page - 1) %>">Previous</a><% } %><% if (page < pages) { %><a class="secondary-button" href="<%= pageUrl(page + 1) %>">Next</a><% } %></div>
+  </section>
+</main>
+<%- include('../partials/foot') %>

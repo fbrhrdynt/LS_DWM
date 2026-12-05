@@ -23,11 +23,13 @@ import systemRoutes from './routes/system.routes.js';
 import legacyCompatRoutes from './routes/legacy-compat.routes.js';
 import { formatReportNumber } from './services/report-sequence.js';
 import { pingDatabase } from './config/db.js';
+import { dropdownOptions, optionLabel } from './services/config-options.service.js';
+import configurationRoutes from './routes/configuration.routes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
-const APP_VERSION = '0.9.1';
+const APP_VERSION = '0.11.0';
 
 const app = express();
 
@@ -42,9 +44,11 @@ if (Number(process.env.TRUST_PROXY || 0) > 0) {
 app.disable('x-powered-by');
 app.set('view engine', 'ejs');
 app.set('views', path.join(rootDir, 'views'));
-app.locals.appName = process.env.APP_NAME || 'DWM';
-app.locals.assetVersion = APP_VERSION;
+app.locals.appName = 'MudAxis';
+app.locals.assetVersion = `${APP_VERSION}-config1`;
 app.locals.formatReportNo = formatReportNumber;
+app.locals.dropdownOptions = dropdownOptions;
+app.locals.optionLabel = optionLabel;
 
 app.use(helmet({
   crossOriginEmbedderPolicy: false,
@@ -59,7 +63,8 @@ app.use(helmet({
       imgSrc: ["'self'", "data:"],
       objectSrc: ["'none'"],
       scriptSrc: ["'self'", "'unsafe-inline'"],
-      styleSrc: ["'self'", "'unsafe-inline'"]
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      upgradeInsecureRequests: process.env.NODE_ENV === 'production' ? [] : null
     }
   },
   referrerPolicy: { policy: 'no-referrer' }
@@ -94,6 +99,13 @@ app.use(cookieSession({
   secure: process.env.NODE_ENV === 'production',
   maxAge: sessionHours * 60 * 60 * 1000
 }));
+
+// Express 5 leaves unsupported or empty request bodies undefined.
+app.use((req, res, next) => {
+  req.body ??= {};
+  res.setHeader('Cache-Control', 'private, no-store');
+  next();
+});
 
 app.use(loadUser);
 app.use(csrfToken);
@@ -139,6 +151,7 @@ app.use(reportRoutes);
 app.use(assetRoutes);
 app.use(exportRoutes);
 app.use(settingsRoutes);
+app.use(configurationRoutes);
 app.use(auditRoutes);
 app.use(systemRoutes);
 app.use(legacyCompatRoutes);

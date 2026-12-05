@@ -64,7 +64,7 @@ export async function normalizeUploadedLogo(file) {
   const normalized = path.join(parsed.dir, `${parsed.name}-normalized.png`);
 
   try {
-    await sharp(source, { failOn: 'none' })
+    await sharp(source, { failOn: 'warning', limitInputPixels: 16_000_000 })
       .rotate()
       .resize({
         width: 1600,

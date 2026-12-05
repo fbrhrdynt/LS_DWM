@@ -35,7 +35,7 @@ An Operator only sees Assets belonging to their assigned Project.
 - **Supervisor**: global Project/Report/Asset access and report validation.
 - **Operator**: exactly one assigned Project; cannot access another Project.
 
-When an Operator saves a report it becomes **Pending validation**. After Supervisor/Admin validation it becomes **Validated** and Operators cannot open it until a Supervisor/Admin re-opens it. Supervisor/Admin-created or saved reports validate automatically.
+When an Operator saves a report it becomes **Pending validation**. After Supervisor/Admin validation it becomes **Validated** and Operators can still view it and download the PDF; editing requires a Supervisor/Admin to re-open it. Supervisor/Admin-created or saved reports validate automatically.
 
 ## Retired features
 

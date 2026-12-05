@@ -1,6 +1,6 @@
 {
   "name": "dwm",
-  "version": "0.9.1",
+  "version": "0.11.0",
   "private": true,
   "type": "module",
   "description": "DWM - lightweight Node.js rewrite of the legacy Laravel application",
@@ -8,6 +8,7 @@
     "node": ">=22.5"
   },
   "scripts": {
+    "v2:check": "node --check public/js/data-tables.js && node --check src/services/data-table.service.js && node --check src/services/email-template.service.js && node scripts/v2-unit-check.js",
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "db:check": "node scripts/db-check.js",
@@ -33,22 +34,25 @@
     "cleanup:release": "node scripts/cleanup-release-artifacts.js",
     "logos:normalize": "node scripts/normalize-logos.js",
     "workflow:check": "node scripts/workflow-check.js",
-    "v09:cleanup": "node scripts/v09-cleanup.js"
+    "v09:cleanup": "node scripts/v09-cleanup.js",
+    "audit:check": "node scripts/audit-regression.js",
+    "operations:check": "node scripts/operations-check.js",
+    "production:check": "node scripts/mudaxis-production-check.js"
   },
   "dependencies": {
+    "archiver": "^7.0.1",
     "bcryptjs": "^3.0.2",
     "compression": "^1.8.1",
     "cookie-session": "^2.1.1",
     "dotenv": "^17.2.2",
     "ejs": "^3.1.10",
+    "exceljs": "^4.4.0",
     "express": "^5.1.0",
     "express-rate-limit": "^8.1.0",
     "helmet": "^8.1.0",
-    "multer": "^2.0.2",
-    "exceljs": "^4.4.0",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.2.1",
     "pdfkit": "^0.15.0",
-    "nodemailer": "^7.0.6",
-    "archiver": "^7.0.1",
-    "sharp": "^0.34.4"
+    "sharp": "^0.35.5"
   }
 }

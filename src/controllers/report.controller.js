@@ -10,7 +10,8 @@ import { deleteReportTree } from '../services/relational-cleanup.service.js';
 import { nextReportDate, nextReportNumber, formatReportNumber } from '../services/report-sequence.js';
 import { recalculateReportDerivedFields } from '../services/report-recalculation.service.js';
 import { getReportSettings } from '../services/report-settings.service.js';
-import { FLUID_TYPE_OPTIONS, activeMudCategoryMeta } from '../services/fluid-category.service.js';
+import { activeMudCategoryMeta } from '../services/fluid-category.service.js';
+import { dropdownOptions, isKnownValue } from '../services/config-options.service.js';
 import { isReportManager, markReportSaved, reopenReport, validateReport, workflowForNewReport } from '../services/report-workflow.service.js';
 
 const REPORT_TABLES = [
@@ -27,35 +28,16 @@ const REPORT_TABLES = [
 const MANAGER_LEVELS = new Set(['MASTER', 'Supervisor']);
 
 
-const CENTRIFUGE_MODEL_OPTIONS = Object.freeze([
-  { value: '7200VFD', label: 'DE-7200 VFD' },
-  { value: '1000FHD', label: 'DE-1000 FHD' },
-  { value: '1000VFD', label: 'DE-1000 VFD' },
-  { value: '1000GBD', label: 'DE-1000 GBD' },
-  { value: '1000FRDRYER', label: 'DE-1000 fr DRYER' },
-  { value: 'HNH', label: 'CENTRIFUGE H&H' },
-  { value: 'CSI', label: 'CENTRIFUGE CSI' }
-]);
-
-const CENTRIFUGE_MODE_OPTIONS = Object.freeze([
-  { value: 'FRDREYR', label: 'FR DRYER' },
-  { value: 'SLDREMOVAL', label: 'SOLID REMOVAL' },
-  { value: 'BARITE', label: 'BARITE RECOVERY' }
-]);
-
-const CENTRIFUGE_FLOW_DESTINATIONS = Object.freeze([
-  'INTERMEDIATETANK',
-  'SANDTRAPTANK',
-  'ACTIVETANK',
-  'HOLDINGTANK',
-  'CUTTINGSKIPS',
-  'OVERBOARD'
-]);
-
-const CENTRIFUGE_UNDERFLOW_DESTINATIONS = Object.freeze([
-  ...CENTRIFUGE_FLOW_DESTINATIONS,
-  'JUMBOBAG'
-]);
+// Dropdown lists are managed in Settings → Configuration Data
+// (src/services/config-options.service.js).
+function configSelect(name, label, listKey) {
+  const meta = { name, label, type: 'select', optionsKey: listKey };
+  Object.defineProperty(meta, 'options', {
+    enumerable: true,
+    get: () => dropdownOptions(listKey)
+  });
+  return meta;
+}
 
 function todayLocal() {
   const timeZone = process.env.APP_TIMEZONE || 'Asia/Jakarta';
@@ -107,7 +89,7 @@ const SECTION_DEFS = {
       title: 'Well information',
       description: 'Drilling and active-system values used throughout the report.',
       fields: [
-        field('mudcheck_type', 'Mud check type', 'select', { options: FLUID_TYPE_OPTIONS }),
+        configSelect('mudcheck_type', 'Mud check type', 'fluid_type'),
         field('depth_each', 'Depth unit', 'select', { options: ['feet', 'metre'] }),
         field('depth1bef', 'Previous depth', 'number'),
         field('bitsize', 'Bit size', 'number'),
@@ -124,7 +106,7 @@ const SECTION_DEFS = {
         field('cirrategpm', 'Circulation rate (GPM)', 'number'),
         field('hgsactive', 'HGS active', 'number'),
         field('sgbasefluid', 'SG base fluid', 'number'),
-        field('fluidtype', 'Fluid type', 'select', { options: FLUID_TYPE_OPTIONS }),
+        configSelect('fluidtype', 'Fluid type', 'fluid_type'),
         field('rigpresentact', 'Rig present activity', 'textarea', { max: 500 }),
         field('activesysvol', 'Active system volume', 'number')
       ]
@@ -240,14 +222,14 @@ function centrifugeSection(n) {
       title: `Centrifuge ${n}`,
       fields: [
         field(`${p}_sn`, 'Serial number'),
-        field(`${p}_model`, 'Model', 'select', { options: CENTRIFUGE_MODEL_OPTIONS }),
-        field(`${p}_modeofopr`, 'Mode of operation', 'select', { options: CENTRIFUGE_MODE_OPTIONS }),
+        configSelect(`${p}_model`, 'Model', 'centrifuge_model'),
+        configSelect(`${p}_modeofopr`, 'Mode of operation', 'centrifuge_mode'),
         field(`${p}_weirplate`, 'Weir plate', 'number'),
         field(`${p}_bowlspeed`, 'Bowl speed', 'number'),
         field(`${p}_bowlconv`, 'Bowl conveyor', 'number'),
-        field(`${p}_feedsuc`, 'Feed-in Suction From', 'select', { options: CENTRIFUGE_FLOW_DESTINATIONS }),
-        field(`${p}_effluentreturn`, 'Effluent Return To', 'select', { options: CENTRIFUGE_FLOW_DESTINATIONS }),
-        field(`${p}_underflow`, 'Underflow Discharge To', 'select', { options: CENTRIFUGE_UNDERFLOW_DESTINATIONS }),
+        configSelect(`${p}_feedsuc`, 'Feed-in Suction From', 'flow_destination'),
+        configSelect(`${p}_effluentreturn`, 'Effluent Return To', 'flow_destination'),
+        configSelect(`${p}_underflow`, 'Underflow Discharge To', 'underflow_destination'),
         field(`${p}_runninghour`, 'Running hour', 'number'),
         field(`${p}_feedinrate`, 'Feed-in rate', 'number'),
         field(`${p}_feedindensity`, 'Feed-in density', 'number'),
@@ -271,7 +253,7 @@ function cuttingDryerSection(n) {
       title: `Cutting Dryer ${n}`,
       fields: [
         field(`${p}_sn`, 'Serial number'),
-        field(`${p}_model`, 'Model', 'select', { options: CENTRIFUGE_MODEL_OPTIONS }),
+        configSelect(`${p}_model`, 'Model', 'cdu_model'),
         field(`${p}_screensize`, 'Screen size', 'number'),
         field(`${p}_runninghour`, 'Running hour', 'number'),
         field(`${p}_centrateppg`, 'Centrate PPG', 'number'),
@@ -430,7 +412,9 @@ function normalizeValue(raw, meta) {
   }
 
   if (meta.type === 'date') {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(text) ||
+        !Number.isFinite(Date.parse(text + 'T00:00:00Z')) ||
+        new Date(text + 'T00:00:00Z').toISOString().slice(0, 10) !== text) {
       throw new InputError(`${meta.label} must use YYYY-MM-DD format.`);
     }
     return text;
@@ -445,7 +429,11 @@ function normalizeValue(raw, meta) {
     return hours * 60 + minutes;
   }
 
-  if (meta.type === 'select' && Array.isArray(meta.options)) {
+  if (meta.type === 'select' && meta.optionsKey) {
+    if (!isKnownValue(meta.optionsKey, text)) {
+      throw new InputError(`${meta.label} contains an unsupported value.`);
+    }
+  } else if (meta.type === 'select' && Array.isArray(meta.options)) {
     const allowed = meta.options.map(option =>
       option && typeof option === 'object' ? String(option.value) : String(option)
     );
@@ -481,7 +469,9 @@ function updateRow(table, whereSql, whereParams, fields, body) {
     const value = normalizeValue(body[meta.name], meta);
     if (value === undefined) continue;
     assignments.push(`${quoteIdentifier(meta.name)} = ?`);
-    params.push(value);
+    // node:sqlite binds JS numbers as REAL; urut is a TEXT column, so store
+    // whole-number text ("2") instead of "2.0".
+    params.push(meta.name === 'urut' && typeof value === 'number' ? String(Math.trunc(value)) : value);
   }
 
   if (columns.has('updated_at')) {
@@ -585,7 +575,7 @@ export function reportEditor(req, res, next) {
     }
 
     const requestedSection = String(req.query.section || 'report');
-    const sectionId = SECTION_DEFS[requestedSection] ? requestedSection : 'report';
+    const sectionId = Object.hasOwn(SECTION_DEFS, requestedSection) ? requestedSection : 'report';
     const section = SECTION_DEFS[sectionId];
     const data = calculatedFormData(sectionId, section, wellId, context.report);
 
@@ -615,7 +605,7 @@ export function saveReportSection(req, res, next) {
     const projectId = Number(req.params.projectId);
     const wellId = Number(req.params.wellId);
     const sectionId = String(req.params.section || '');
-    const section = SECTION_DEFS[sectionId];
+    const section = Object.hasOwn(SECTION_DEFS, sectionId) ? SECTION_DEFS[sectionId] : null;
     const context = getContext(projectId, wellId);
 
     if (!context || !section) {
@@ -628,64 +618,74 @@ export function saveReportSection(req, res, next) {
 
     const calculatedBody = applySectionCalculations(sectionId, wellId, req.body);
 
-    transaction(() => {
-      if (section.table === 'wellinfo') {
-        updateRow(
-          'wellinfo',
-          'id_wellinfo = ? AND id_project = ?',
-          [wellId, projectId],
-          flattenFields(section),
-          calculatedBody
-        );
-        return;
+    const workflowState = transaction(() => {
+      const persistSection = () => {
+        if (section.table === 'wellinfo') {
+          updateRow(
+            'wellinfo',
+            'id_wellinfo = ? AND id_project = ?',
+            [wellId, projectId],
+            flattenFields(section),
+            calculatedBody
+          );
+          return;
+        }
+
+        if (section.special === 'waste') {
+          ensureWellRow('dailywaste', wellId);
+          ensureWellRow('additional', wellId);
+          updateRow(
+            'dailywaste',
+            'id_wellinfo = ?',
+            [wellId],
+            section.groups[0].fields,
+            calculatedBody
+          );
+          updateRow(
+            'additional',
+            'id_wellinfo = ?',
+            [wellId],
+            section.groups[1].fields,
+            calculatedBody
+          );
+          return;
+        }
+
+        if (section.special === 'retort') {
+          ensureWellRow('retorts', wellId);
+          ensureWellRow('additional', wellId);
+          const retortFields = section.groups
+            .filter(group => group.source !== 'additional')
+            .flatMap(group => group.fields);
+          const additionalFields = section.groups
+            .filter(group => group.source === 'additional')
+            .flatMap(group => group.fields);
+          updateRow('retorts', 'id_wellinfo = ?', [wellId], retortFields, calculatedBody);
+          updateRow('additional', 'id_wellinfo = ?', [wellId], additionalFields, calculatedBody);
+          return;
+        }
+
+        ensureWellRow(section.table, wellId);
+        updateRow(section.table, 'id_wellinfo = ?', [wellId], flattenFields(section), calculatedBody);
+      };
+      if (sectionId === 'report' && req.body.urut !== undefined) {
+        const reportNumber = normalizeValue(req.body.urut, flattenFields(section).find(field => field.name === 'urut'));
+        if (reportNumber !== null && get(
+          'SELECT 1 FROM wellinfo WHERE id_project = ? AND CAST(urut AS INTEGER) = ? AND id_wellinfo != ? LIMIT 1',
+          [projectId, reportNumber, wellId]
+        )) throw new InputError('This report number is already used in this project.');
+      }
+      persistSection();
+
+      if (new Set([
+        'well', 'amp', 'centrifuge1', 'centrifuge2', 'centrifuge3',
+        'desander', 'desilter', 'retort'
+      ]).has(sectionId)) {
+        recalculateReportDerivedFields(wellId);
       }
 
-      if (section.special === 'waste') {
-        ensureWellRow('dailywaste', wellId);
-        ensureWellRow('additional', wellId);
-        updateRow(
-          'dailywaste',
-          'id_wellinfo = ?',
-          [wellId],
-          section.groups[0].fields,
-          calculatedBody
-        );
-        updateRow(
-          'additional',
-          'id_wellinfo = ?',
-          [wellId],
-          section.groups[1].fields,
-          calculatedBody
-        );
-        return;
-      }
-
-      if (section.special === 'retort') {
-        ensureWellRow('retorts', wellId);
-        ensureWellRow('additional', wellId);
-        const retortFields = section.groups
-          .filter(group => group.source !== 'additional')
-          .flatMap(group => group.fields);
-        const additionalFields = section.groups
-          .filter(group => group.source === 'additional')
-          .flatMap(group => group.fields);
-        updateRow('retorts', 'id_wellinfo = ?', [wellId], retortFields, calculatedBody);
-        updateRow('additional', 'id_wellinfo = ?', [wellId], additionalFields, calculatedBody);
-        return;
-      }
-
-      ensureWellRow(section.table, wellId);
-      updateRow(section.table, 'id_wellinfo = ?', [wellId], flattenFields(section), calculatedBody);
+      return markReportSaved(wellId, req.user);
     });
-
-    if (new Set([
-      'well', 'amp', 'centrifuge1', 'centrifuge2', 'centrifuge3',
-      'desander', 'desilter', 'retort'
-    ]).has(sectionId)) {
-      recalculateReportDerivedFields(wellId);
-    }
-
-    const workflowState = markReportSaved(wellId, req.user);
 
     res.redirect(
       `/projects/${projectId}/reports/${wellId}/edit?section=${encodeURIComponent(sectionId)}` +
@@ -696,7 +696,7 @@ export function saveReportSection(req, res, next) {
       const projectId = Number(req.params.projectId);
       const wellId = Number(req.params.wellId);
       const sectionId = String(req.params.section || 'report');
-      const section = SECTION_DEFS[sectionId] || SECTION_DEFS.report;
+      const section = (Object.hasOwn(SECTION_DEFS, sectionId) && SECTION_DEFS[sectionId]) || SECTION_DEFS.report;
       const context = getContext(projectId, wellId);
       if (!context) return next(error);
 
@@ -735,8 +735,10 @@ export function recalculateReport(req, res, next) {
       throw new InputError('This report is validated. A Supervisor or Admin must re-open it before recalculation.', 423);
     }
 
-    recalculateReportDerivedFields(wellId);
-    const workflowState = markReportSaved(wellId, req.user);
+    const workflowState = transaction(() => {
+      recalculateReportDerivedFields(wellId);
+      return markReportSaved(wellId, req.user);
+    });
     res.redirect(
       `/projects/${projectId}/reports/${wellId}?notice=` +
       encodeURIComponent(`All derived report formulas recalculated. ${workflowState === 'PENDING' ? 'Saved. Editing remains open until Supervisor/Admin validates for handover.' : 'Validated automatically.'}`)
@@ -812,7 +814,7 @@ function createReportFromSource(projectId, sourceReport, sourceWellId, user) {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`,
       [
         date, projectId, sourceReport.platform, sourceReport.wellname, sourceReport.spud_date,
-        sourceReport.location, sourceReport.companyman, sourceReport.oim, sourceReport.mudeng, nextNumber,
+        sourceReport.location, sourceReport.companyman, sourceReport.oim, sourceReport.mudeng, String(nextNumber),
         workflow.lockreport, workflow.validationStatus, Number(user.id_user),
         workflow.validationStatus === 'VALIDATED' ? new Date().toISOString().replace('T', ' ').slice(0, 19) : null,
         workflow.validatedBy,
@@ -826,6 +828,7 @@ function createReportFromSource(projectId, sourceReport, sourceWellId, user) {
     if (detailColumns.has('datenow')) {
       run(`UPDATE details SET datenow = ?, updated_at = datetime('now') WHERE id_wellinfo = ?`, [date, targetWellId]);
     }
+    recalculateReportDerivedFields(targetWellId);
     return targetWellId;
   });
 }
@@ -840,7 +843,6 @@ export function createNextReport(req, res, next) {
     );
     if (!source) return res.status(404).render('errors/404', { title: 'No source report found' });
     const newWellId = createReportFromSource(projectId, source, Number(source.id_wellinfo), req.user);
-    recalculateReportDerivedFields(newWellId);
     const notice = encodeURIComponent(
       isReportManager(req.user)
         ? 'Next report created and validated automatically.'
@@ -860,7 +862,6 @@ export function copyReport(req, res, next) {
     const context = getContext(projectId, sourceWellId);
     if (!context) return res.status(404).render('errors/404', { title: 'Report not found' });
     const newWellId = createReportFromSource(projectId, context.report, sourceWellId, req.user);
-    recalculateReportDerivedFields(newWellId);
     res.redirect(
       `/projects/${projectId}/reports/${newWellId}/edit?section=report&notice=` +
       encodeURIComponent(isReportManager(req.user)
