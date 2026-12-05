@@ -1,9 +1,9 @@
 <%- include('../partials/head') %>
 <%- include('../partials/nav') %>
 <main class="page">
+  <%- include('../partials/settings-nav') %>
   <div class="page-heading">
-    <div><h1>Admin Operations</h1><p class="muted">Email delivery, protected backups and application health.</p></div>
-    <div class="heading-actions"><a class="secondary-button" href="/settings/configuration">Configuration Data</a><a class="secondary-button" href="/settings/report">Report settings</a><a class="secondary-button" href="/settings/security">Security</a><a class="secondary-button" href="/settings/audit">Audit trail</a></div>
+    <div><p class="eyebrow">Settings</p><h1>System</h1><p class="muted">Email delivery, protected backups and application health.</p></div>
   </div>
   <% if (notice) { %><div class="alert info" role="status"><%= notice %></div><% } %>
   <section class="system-grid">

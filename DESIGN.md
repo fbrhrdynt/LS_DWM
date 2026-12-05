@@ -39,3 +39,11 @@ The compact 4–5 px industrial look felt too rigid in daily use, so the visual 
 - KPI cards use tinted icon chips instead of coloured top borders.
 - Dark mode has explicit overrides for buttons, tabs and form controls so contrast stays readable.
 - Motion is limited to short hover/drawer transitions and is disabled under `prefers-reduced-motion`.
+
+### Compact mobile pass (December 2026)
+
+- Configuration Data: each list is an accordion; each option is one ~56 px row (status dot, label, code, usage). Editing, ordering, activation and deletion happen in a bottom sheet (`<dialog class="sheet">`, centred modal on desktop) driven by `public/js/config-sheet.js`.
+- Phones and tablets get a bottom navigation bar (Dashboard, Projects, Reports, Assets, More). It is hidden in the report editor so the sticky save bar keeps the space.
+- Settings pages share a tab bar (`views/partials/settings-nav.ejs`) with a colour per section instead of loose heading buttons.
+- `public/js/list-compact.js` makes record lists compact on phones: a row opens its main link, and the remaining row actions are collected into one "⋯" menu. Desktop markup and buttons are unchanged.
+- Denser phone spacing; KPI and system status cards use an icon-left compact layout.

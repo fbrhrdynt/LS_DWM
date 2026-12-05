@@ -60,4 +60,14 @@
     </div>
   </div>
 </aside>
+<% if (!/\/reports\/\d+\/edit/.test(currentPath)) { %>
+<nav class="bottom-nav" aria-label="Quick navigation">
+  <% navLinks.filter(item => ['/dashboard','/projects','/reports','/assets'].includes(item.href)).forEach(item => { %>
+    <a class="bottom-link <%= item.active ? 'active' : '' %>" href="<%= item.href %>" <%= item.active ? 'aria-current=page' : '' %>><%- svg(navIcon[item.icon]) %><span><%= item.label %></span></a>
+  <% }) %>
+  <button class="bottom-link <%= navLinks.some(i => i.active && !['/dashboard','/projects','/reports','/assets'].includes(i.href)) ? 'active' : '' %>" type="button" data-nav-open aria-controls="appSidebar">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg><span>More</span>
+  </button>
+</nav>
+<% } %>
 <% } %>

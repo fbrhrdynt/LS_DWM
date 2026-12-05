@@ -50,6 +50,7 @@ function setNav(open) {
 
 menuButton?.addEventListener('click', () => setNav(!document.body.classList.contains('nav-open')));
 document.querySelectorAll('[data-nav-close]').forEach(el => el.addEventListener('click', () => setNav(false)));
+document.querySelectorAll('[data-nav-open]').forEach(el => el.addEventListener('click', () => setNav(true)));
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && document.body.classList.contains('nav-open')) setNav(false);
 });

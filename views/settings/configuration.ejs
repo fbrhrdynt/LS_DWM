@@ -4,133 +4,136 @@
   const icon = {
     up: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>',
     down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
-    save: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
     hide: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c5.5 0 9 7 9 7a16 16 0 0 1-3.2 4.1M6.6 6.6C4.3 8.1 3 12 3 12s3.5 7 9 7a9.6 9.6 0 0 0 4.4-1.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
     show: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.5-7 9-7 9 7 9 7-3.5 7-9 7-9-7-9-7z"/><circle cx="12" cy="12" r="3"/></svg>',
     trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
-    plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'
+    plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    more: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>',
+    chevron: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
+    close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+  };
+  const listIcon = {
+    centrifuge_model: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
+    cdu_model: 'M4 7h16v10H4zM8 7v10M16 7v10',
+    centrifuge_mode: 'M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
+    flow_destination: 'M3 12h13M12 7l5 5-5 5M20 5v14',
+    underflow_destination: 'M12 3v13M7 11l5 5 5-5M5 21h14',
+    fluid_type: 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z'
   };
 %>
 
 <main class="page config-page">
+  <%- include('../partials/settings-nav') %>
   <div class="page-heading">
     <div>
       <p class="eyebrow">Settings</p>
       <h1>Configuration Data</h1>
-      <p class="muted">Manage the dropdown choices used in the daily report form.</p>
-    </div>
-    <div class="heading-actions">
-      <a class="secondary-button" href="/settings/report">Report settings</a>
-      <a class="secondary-button" href="/settings/security">Security</a>
-      <a class="secondary-button" href="/settings/audit">Audit trail</a>
-      <a class="secondary-button" href="/settings/system">System</a>
+      <p class="muted">Dropdown choices used in the daily report form. Tap an option to edit it.</p>
     </div>
   </div>
 
   <% if (notice) { %><div class="alert info" role="status"><%= notice %></div><% } %>
   <% if (error) { %><div class="alert error" role="alert"><%= error %></div><% } %>
 
-  <section class="panel config-help">
-    <div>
-      <h2>How it works</h2>
-      <p class="muted"><strong>Label</strong> is what people pick in the form. <strong>Code</strong> is stored in the report and printed on the PDF and Excel exports, so it can't be changed after creation.</p>
-      <p class="muted">An option already used in reports can't be deleted. Deactivate it instead: it disappears from new choices, but old reports keep their value.</p>
-    </div>
-    <nav class="config-jump" aria-label="Configuration lists">
-      <% lists.forEach(list => { %>
-        <a href="#list-<%= list.key %>"><%= list.title %> <span><%= list.options.filter(o => o.active).length %></span></a>
-      <% }) %>
-    </nav>
-  </section>
+  <details class="config-hint">
+    <summary>How labels and codes work</summary>
+    <p><strong>Label</strong> is what people pick in the form. <strong>Code</strong> is stored in the report and printed on the PDF and Excel exports, so it can't be changed after creation.</p>
+    <p>Options used in reports can't be deleted. Deactivate them instead: they disappear from new choices, but old reports keep their value.</p>
+  </details>
 
-  <% lists.forEach(list => { %>
-    <section class="panel config-list" id="list-<%= list.key %>">
-      <div class="section-heading">
-        <div>
-          <h2><%= list.title %></h2>
-          <p class="muted"><%= list.description %></p>
-          <p class="config-used-in">Used in: <%= list.usedIn %></p>
-        </div>
-      </div>
+  <div class="config-lists">
+  <% lists.forEach((list, listIndex) => { const activeCount = list.options.filter(o => o.active).length; %>
+    <details class="config-list" id="list-<%= list.key %>" <%= listIndex === 0 ? 'open' : '' %>>
+      <summary class="config-list-head">
+        <span class="config-list-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="<%= listIcon[list.key] || listIcon.centrifuge_model %>"/></svg></span>
+        <span class="config-list-title">
+          <strong><%= list.title %></strong>
+          <small><%= list.usedIn %></small>
+        </span>
+        <span class="config-count" title="Active options"><%= activeCount %><% if (activeCount !== list.options.length) { %><small>/<%= list.options.length %></small><% } %></span>
+        <span class="config-list-chevron"><%- icon.chevron %></span>
+      </summary>
 
-      <div class="table-wrap" tabindex="0" role="region" aria-label="<%= list.title %> options">
-        <table class="data-table config-table">
-          <thead>
-            <tr>
-              <th class="config-col-order">Order</th>
-              <th>Code</th>
-              <th>Label</th>
-              <% if (list.hasGroup) { %><th>Group</th><% } %>
-              <th>Status</th>
-              <th>Used</th>
-              <th class="config-col-actions">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            <% list.options.forEach((option, index) => { const formId = `edit-${option.id}`; %>
-              <tr class="<%= option.active ? '' : 'is-inactive' %>">
-                <td class="config-col-order">
-                  <div class="config-order">
-                    <form method="post" action="/settings/configuration/<%= list.key %>/options/<%= option.id %>/move">
-                      <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="direction" value="up">
-                      <button class="icon-button" type="submit" title="Move up" aria-label="Move <%= option.label %> up" <%= index === 0 ? 'disabled' : '' %>><%- icon.up %></button>
-                    </form>
-                    <form method="post" action="/settings/configuration/<%= list.key %>/options/<%= option.id %>/move">
-                      <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="direction" value="down">
-                      <button class="icon-button" type="submit" title="Move down" aria-label="Move <%= option.label %> down" <%= index === list.options.length - 1 ? 'disabled' : '' %>><%- icon.down %></button>
-                    </form>
-                  </div>
-                </td>
-                <td class="config-col-code"><code class="config-code"><%= option.value %></code></td>
-                <td class="config-col-label">
-                  <form id="<%= formId %>" method="post" action="/settings/configuration/<%= list.key %>/options/<%= option.id %>/update"><input type="hidden" name="_csrf" value="<%= csrfToken %>"></form>
-                  <input form="<%= formId %>" name="label" value="<%= option.label %>" maxlength="120" required aria-label="Label for <%= option.value %>">
-                </td>
-                <% if (list.hasGroup) { %>
-                  <td class="config-col-group">
-                    <% if (option.system) { %>
-                      <span class="muted" title="Built-in fluid types keep their group because Active Mud formulas depend on it."><%= list.groups[option.group] || '-' %></span>
-                    <% } else { %>
-                      <select form="<%= formId %>" name="group" aria-label="Group for <%= option.value %>">
-                        <% Object.entries(list.groups).forEach(([gKey, gLabel]) => { %><option value="<%= gKey %>" <%= option.group === gKey ? 'selected' : '' %>><%= gLabel %></option><% }) %>
-                      </select>
-                    <% } %>
-                  </td>
-                <% } %>
-                <td class="config-col-status"><span class="badge <%= option.active ? 'badge-success' : 'badge-muted' %>"><%= option.active ? 'Active' : 'Inactive' %></span></td>
-                <td class="config-usage config-col-usage" title="Report records using this option"><span class="config-usage-label">Used </span><%= option.usage ? option.usage : '–' %></td>
-                <td class="config-col-actions">
-                  <div class="row-actions">
-                    <button class="secondary-button config-action" type="submit" form="<%= formId %>" title="Save label" aria-label="Save <%= option.value %>"><%- icon.save %><span>Save</span></button>
-                    <form method="post" action="/settings/configuration/<%= list.key %>/options/<%= option.id %>/active">
-                      <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="active" value="<%= option.active ? '0' : '1' %>">
-                      <button class="secondary-button config-action" type="submit" title="<%= option.active ? 'Deactivate' : 'Activate' %>" aria-label="<%= option.active ? 'Deactivate' : 'Activate' %> <%= option.value %>"><%- option.active ? icon.hide : icon.show %><span><%= option.active ? 'Deactivate' : 'Activate' %></span></button>
-                    </form>
-                    <% if (!option.usage) { %>
-                      <form method="post" action="/settings/configuration/<%= list.key %>/options/<%= option.id %>/delete" data-confirm="Delete &quot;<%= option.label %>&quot;?">
-                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                        <button class="danger-button config-action" type="submit" title="Delete" aria-label="Delete <%= option.value %>"><%- icon.trash %><span>Delete</span></button>
-                      </form>
-                    <% } %>
-                  </div>
-                </td>
-              </tr>
-            <% }) %>
-          </tbody>
-        </table>
-      </div>
+      <ul class="option-list" role="list">
+        <% list.options.forEach((option, index) => { %>
+          <li>
+            <button type="button" class="option-row <%= option.active ? '' : 'is-inactive' %>"
+              data-option-sheet
+              data-list="<%= list.key %>" data-list-title="<%= list.title %>"
+              data-id="<%= option.id %>" data-value="<%= option.value %>" data-label="<%= option.label %>"
+              data-group="<%= option.group || '' %>" data-has-group="<%= list.hasGroup ? '1' : '' %>" data-system="<%= option.system ? '1' : '' %>"
+              data-active="<%= option.active ? '1' : '' %>" data-usage="<%= option.usage %>"
+              data-first="<%= index === 0 ? '1' : '' %>" data-last="<%= index === list.options.length - 1 ? '1' : '' %>">
+              <span class="option-dot" aria-hidden="true"></span>
+              <span class="option-text">
+                <strong><%= option.label %></strong>
+                <small><code><%= option.value %></code><% if (list.hasGroup && option.group) { %> · <%= list.groups[option.group] %><% } %><% if (!option.active) { %> · Inactive<% } %></small>
+              </span>
+              <span class="option-usage" title="Report records using this option"><%= option.usage ? `${option.usage} used` : 'Unused' %></span>
+              <span class="option-more"><%- icon.more %></span>
+            </button>
+          </li>
+        <% }) %>
+      </ul>
 
-      <form class="config-add" method="post" action="/settings/configuration/<%= list.key %>/options">
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <label><span>New label</span><input name="label" maxlength="120" required placeholder="e.g. DE-1000 VFD"></label>
-        <label><span>Code <small class="muted">(optional, made from the label if empty)</small></span><input name="value" maxlength="60" placeholder="e.g. 1000VFD" pattern="[A-Za-z0-9][A-Za-z0-9 &amp;._/\-]*"></label>
-        <% if (list.hasGroup) { %>
-          <label><span>Group</span><select name="group" required><% Object.entries(list.groups).forEach(([gKey, gLabel]) => { %><option value="<%= gKey %>"><%= gLabel %></option><% }) %></select></label>
-        <% } %>
-        <button class="primary-button config-action" type="submit"><%- icon.plus %><span>Add option</span></button>
-      </form>
-    </section>
+      <button type="button" class="config-add-button" data-add-sheet data-list="<%= list.key %>" data-list-title="<%= list.title %>" data-has-group="<%= list.hasGroup ? '1' : '' %>">
+        <%- icon.plus %><span>Add option</span>
+      </button>
+    </details>
   <% }) %>
+  </div>
 </main>
 
+<%# One shared bottom sheet for editing an option; filled in by config-sheet.js %>
+<dialog class="sheet" id="optionSheet" aria-labelledby="optionSheetTitle">
+  <div class="sheet-grip" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <div>
+      <p class="sheet-eyebrow" data-sheet-list></p>
+      <h2 id="optionSheetTitle" data-sheet-title>Option</h2>
+      <p class="sheet-meta"><code data-sheet-code></code> <span data-sheet-usage></span></p>
+    </div>
+    <button type="button" class="sheet-close" data-sheet-close aria-label="Close"><%- icon.close %></button>
+  </div>
+
+  <form method="post" class="sheet-form" data-form="update">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <label><span>Label</span><input name="label" maxlength="120" required></label>
+    <label data-group-field><span>Group</span>
+      <select name="group"><option value="water">Water-based</option><option value="oil">Oil-based</option></select>
+    </label>
+    <p class="sheet-note" data-group-locked>Built-in fluid types keep their group because Active Mud formulas depend on it.</p>
+    <button class="primary-button sheet-primary" type="submit">Save label</button>
+  </form>
+
+  <div class="sheet-actions">
+    <form method="post" data-form="move-up"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="direction" value="up"><button class="sheet-action" type="submit"><%- icon.up %><span>Move up</span></button></form>
+    <form method="post" data-form="move-down"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="direction" value="down"><button class="sheet-action" type="submit"><%- icon.down %><span>Move down</span></button></form>
+    <form method="post" data-form="active"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="active" value="0"><button class="sheet-action" type="submit" data-active-button><%- icon.hide %><span>Deactivate</span></button></form>
+    <form method="post" data-form="delete" data-confirm="Delete this option?"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="sheet-action is-danger" type="submit"><%- icon.trash %><span>Delete</span></button></form>
+  </div>
+  <p class="sheet-note" data-delete-note>Used in reports, so it can't be deleted. Deactivate it to hide it from new choices.</p>
+</dialog>
+
+<dialog class="sheet" id="addSheet" aria-labelledby="addSheetTitle">
+  <div class="sheet-grip" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <div>
+      <p class="sheet-eyebrow" data-sheet-list></p>
+      <h2 id="addSheetTitle">Add option</h2>
+    </div>
+    <button type="button" class="sheet-close" data-sheet-close aria-label="Close"><%- icon.close %></button>
+  </div>
+  <form method="post" class="sheet-form" data-form="add">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <label><span>Label</span><input name="label" maxlength="120" required placeholder="e.g. DE-1000 VFD"></label>
+    <label><span>Code <small>(optional, made from the label if empty)</small></span><input name="value" maxlength="60" placeholder="e.g. 1000VFD" pattern="[A-Za-z0-9][A-Za-z0-9 &amp;._/\-]*" autocapitalize="characters"></label>
+    <label data-group-field><span>Group</span>
+      <select name="group"><option value="water">Water-based</option><option value="oil">Oil-based</option></select>
+    </label>
+    <button class="primary-button sheet-primary" type="submit"><%- icon.plus %><span>Add option</span></button>
+  </form>
+</dialog>
+
+<script src="/static/js/config-sheet.js?v=<%= assetVersion %>" defer></script>
 <%- include('../partials/foot') %>
