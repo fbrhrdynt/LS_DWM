@@ -22,7 +22,10 @@ export const CONFIG_LISTS = Object.freeze({
       ['1000GBD', 'DE-1000 GBD'],
       ['1000FRDRYER', 'DE-1000 fr DRYER'],
       ['HNH', 'CENTRIFUGE H&H'],
-      ['CSI', 'CENTRIFUGE CSI']
+      ['CSI', 'CENTRIFUGE CSI'],
+      ['G-Tech BC20', 'G-Tech BC20'],
+      ['G-Tech Echo-3', 'G-Tech Echo-3'],
+      ['Elgin 1450 HD2', 'Elgin 1450 HD2']
     ]
   },
   cdu_model: {
@@ -30,14 +33,13 @@ export const CONFIG_LISTS = Object.freeze({
     description: 'Model dropdown in Cutting Dryer 1 and 2.',
     usedIn: 'Cutting Dryer 1–2 → Model',
     columns: ['cdu1_model', 'cdu2_model'],
+    // Legacy Laravel cdu1/cdu2 forms offered exactly these models.
     seed: [
-      ['7200VFD', 'DE-7200 VFD'],
-      ['1000FHD', 'DE-1000 FHD'],
-      ['1000VFD', 'DE-1000 VFD'],
-      ['1000GBD', 'DE-1000 GBD'],
-      ['1000FRDRYER', 'DE-1000 fr DRYER'],
-      ['HNH', 'CENTRIFUGE H&H'],
-      ['CSI', 'CENTRIFUGE CSI']
+      ['CSI', 'CSI'],
+      ['WSM01', 'WSM01'],
+      ['WSM02', 'WSM02'],
+      ['WSM03', 'WSM03'],
+      ['WSM04', 'WSM04']
     ]
   },
   centrifuge_mode: {
@@ -46,7 +48,7 @@ export const CONFIG_LISTS = Object.freeze({
     usedIn: 'Centrifuge 1–3 → Mode of operation',
     columns: cf.map(n => `cf${n}_modeofopr`),
     seed: [
-      ['FRDREYR', 'FR DRYER'],
+      ['FRDREYR', 'Fr. Dryer'],
       ['SLDREMOVAL', 'SOLID REMOVAL'],
       ['BARITE', 'BARITE RECOVERY']
     ]

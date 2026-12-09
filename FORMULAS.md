@@ -101,3 +101,38 @@ Well / Active Mud
 A manual **Recalculate formulas** action is also available on each unlocked report for imported/legacy records.
 
 The legacy formulas remain unchanged; v0.8.4 fixes when they are recalculated and persisted.
+
+## Legacy parity verification (9 December 2026)
+
+Every formula above was compared line by line with the legacy Laravel app
+(`fbrhrdynt/hrdynt_hlbss`, commit `7f303db`): `wi.blade.php` (Well Data),
+`cfuge1-3.blade.php` (Centrifuge), `desanders/desilters.blade.php`,
+`retort-js.blade.php` (Retort, recovery, volume control) and
+`DailyWasteController.php`. All of them match, including rounding (Retort
+masses 1 decimal, MOC/volumes 2 decimals, recovery 1 decimal) and the fixed
+`% of Cuttings Discharged` defaults (90 / 80 / 100 / 100 / 100). The legacy PHP
+controllers do not recalculate anything except Retort sample time (hh:mm to
+minutes), which DWM also does. The legacy PDF (`reports/sample1.blade.php`)
+printed Centrifuge model and mode labels, as DWM does now.
+
+### Legacy behaviour that looks physically wrong (kept for parity, pending review)
+
+These come from the legacy app and are reproduced unchanged. Changing them
+alters every report's numbers, so they need a decision from the mud engineering
+owner before being corrected.
+
+1. Daily Waste: `WM from well = (Bit Size / 1029) × Hole Volume × 1.1` multiplies
+   the bit size by a volume that already includes the bit size; `WM Sh1/2` equals
+   `WM Sh3/4`, so `WM to CDU` and every CDU term are always 0; the
+   Desander/Desilter term is added to Total WM twice; `WOM Mudclean` uses the WM
+   value; `Avg MOC = Total WM / Total WOM` may be inverted. Observed result:
+   Avg Discharge 310.51 % (above 100 %).
+2. Centrifuge wet discharge mass uses `gpm × 42` where gallons per hour is
+   `gpm × 60` (about 30 % low). With m3 units CF1 returns total lb and CF2/CF3
+   return lb per hour, all labelled M/Ton.
+3. Desander/Desilter `Volume Mud Discharge = MOC × Vol × (1 + MOC)`; the
+   centrifuge equivalent divides by `(1 + MOC)`.
+4. Hole volume treats metres as feet when the depth unit is metre (m3 result
+   about 3.28× too small).
+5. Retort and Daily Waste always convert mud weight with `/ 8.33`, also when the
+   mud weight was entered as SG (unit `sp.gr`).
