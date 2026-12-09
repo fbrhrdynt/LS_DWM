@@ -172,11 +172,11 @@ function requireList(key) {
 /** Options for a dropdown: active ones, plus `current` if a report still holds an inactive/unknown value. */
 export function dropdownOptions(key, current) {
   const rows = load()[key] || [];
-  const options = rows.filter(row => row.active).map(row => ({ value: row.value, label: row.label }));
+  const options = rows.filter(row => row.active).map(row => ({ value: row.value, label: displayLabel(key, row.value) }));
   const currentText = current === null || current === undefined ? '' : String(current);
   if (currentText && !options.some(option => option.value === currentText)) {
     const known = rows.find(row => row.value === currentText);
-    options.push({ value: currentText, label: `${known ? known.label : currentText} (inactive)` });
+    options.push({ value: currentText, label: `${known ? displayLabel(key, currentText) : currentText} (inactive)` });
   }
   return options;
 }
@@ -186,10 +186,44 @@ export function isKnownValue(key, value) {
   return (load()[key] || []).some(row => row.value === String(value));
 }
 
+/**
+ * Label as shown everywhere (form, report detail, PDF, Excel). When another
+ * active option in the same list has the same label, the code is appended
+ * so the two stay distinguishable: "G-Tech BaraG-Force (BC20)".
+ */
+export function displayLabel(key, value) {
+  if (value === null || value === undefined || value === '') return '';
+  const rows = load()[key] || [];
+  const match = rows.find(row => row.value === String(value));
+  if (!match) return String(value);
+  const twins = rows.filter(row => row.active && row.label === match.label && row.value !== match.value);
+  return twins.length ? `${match.label} (${match.value})` : match.label;
+}
+
 export function optionLabel(key, value) {
   if (value === null || value === undefined || value === '') return '';
   const match = (load()[key] || []).find(row => row.value === String(value));
   return match ? match.label : String(value);
+}
+
+/**
+ * Copy of a report `details` row where every configurable dropdown column
+ * holds the label the user picked in the form instead of the stored code,
+ * so PDF and Excel exports show exactly what was entered. Fluid type columns
+ * keep their code because Active Mud logic needs it (exports print the
+ * fluid label separately).
+ */
+export function labelledDetails(details = {}) {
+  const out = { ...details };
+  for (const [key, list] of Object.entries(CONFIG_LISTS)) {
+    if (key === 'fluid_type') continue;
+    for (const column of list.columns) {
+      if (out[column] !== null && out[column] !== undefined && out[column] !== '') {
+        out[column] = displayLabel(key, out[column]);
+      }
+    }
+  }
+  return out;
 }
 
 export function optionGroup(key, value) {
@@ -257,6 +291,21 @@ function requireOption(key, id) {
   return row;
 }
 
+function cleanCode(raw) {
+  const value = cleanText(raw, 60).toUpperCase();
+  if (!value) throw new ConfigInputError('Code is required.');
+  if (!/^[A-Z0-9][A-Z0-9 &._\/-]*$/.test(value)) {
+    throw new ConfigInputError('Code may contain letters, numbers, spaces and & . _ / - only.');
+  }
+  return value;
+}
+
+/**
+ * Update label/group and, optionally, the code. A new code is written to
+ * every report record that used the old one, in the same transaction, so
+ * existing reports keep pointing at this option.
+ * Returns the number of report records whose stored code changed.
+ */
 export function updateOption(key, id, input) {
   const list = requireList(key);
   const row = requireOption(key, id);
@@ -264,11 +313,27 @@ export function updateOption(key, id, input) {
   if (!label) throw new ConfigInputError('Label is required.');
   // Built-in fluid types keep their group: Active Mud formulas depend on it.
   const group = list.hasGroup && !Number(row.is_system) ? cleanGroup(list, input.group) : row.option_group;
-  run(
-    `UPDATE config_options SET label = ?, option_group = ?, updated_at = datetime('now') WHERE id = ?`,
-    [label, group, row.id]
-  );
+  const oldValue = String(row.value);
+  const newValue = input.value === undefined || String(input.value).trim() === '' ? oldValue : cleanCode(input.value);
+  if (newValue !== oldValue && get('SELECT 1 FROM config_options WHERE list_key = ? AND value = ? AND id != ? LIMIT 1', [key, newValue, row.id])) {
+    throw new ConfigInputError(`Code "${newValue}" already exists in ${list.title}.`);
+  }
+
+  const changed = transaction(() => {
+    run(
+      `UPDATE config_options SET value = ?, label = ?, option_group = ?, updated_at = datetime('now') WHERE id = ?`,
+      [newValue, label, group, row.id]
+    );
+    if (newValue === oldValue) return 0;
+    let total = 0;
+    for (const column of list.columns) {
+      const result = run(`UPDATE details SET "${column}" = ? WHERE "${column}" = ?`, [newValue, oldValue]);
+      total += Number(result?.changes || 0);
+    }
+    return total;
+  });
   invalidate();
+  return { codeChanged: newValue !== oldValue, oldValue, newValue, recordsUpdated: changed };
 }
 
 export function setOptionActive(key, id, active) {

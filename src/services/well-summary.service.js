@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs';
+import { labelledDetails, optionLabel } from './config-options.service.js';
 
 const WIDTHS = [
   15, 10, 10, 10, 10, 15, 12, 15, 12, 12, 15,
@@ -121,7 +122,9 @@ export function mapWellSummaryRow(row) {
   ];
 }
 
-export async function buildWellSummaryWorkbook({ project, rows }) {
+export async function buildWellSummaryWorkbook({ project, rows: rawRows }) {
+  // Exports show the dropdown labels users picked, not stored codes.
+  const rows = (rawRows || []).map(row => ({ ...labelledDetails(row), fluidtype: optionLabel('fluid_type', row.fluidtype) }));
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'DWM';
   workbook.created = new Date();

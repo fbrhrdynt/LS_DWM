@@ -5,6 +5,7 @@ import PDFDocument from 'pdfkit';
 import { getReportSettings, buildReportTitle } from './report-settings.service.js';
 import { formatReportNumber } from './report-sequence.js';
 import { activeMudDisplayValues, fluidTypeName, isWaterBased, resolveFluidCode } from './fluid-category.service.js';
+import { labelledDetails } from './config-options.service.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -471,7 +472,7 @@ function drawActiveMud(doc, data, x, y, width) {
 
   const rows = [
     ['Mud Weight', withUnit(d.mudweight, plain(d.mwunit)), '% LGS', plain(d.lgsactive), 'PV', withUnit(d.pv, 'cps'), 'YP', withUnit(d.yp, 'lbs/100 ft2'), labels.left, plain(result1)],
-    ['Mud Temp.', withUnit(d.mudtemp, d.tempunit === 'degc' ? 'C' : d.tempunit === 'degf' ? 'F' : plain(d.tempunit)), '% HGS', plain(d.hgsactive), 'Sand Cont', plain(d.sandcontent), 'Chlorides', withUnit(d.chlorides, 'mg/L'), labels.right, plain(result2)]
+    ['Mud Temp.', withUnit(d.mudtemp, d.tempunit === 'degc' ? '\u00b0C' : d.tempunit === 'degf' ? '\u00b0F' : plain(d.tempunit)), '% HGS', plain(d.hgsactive), 'Sand Cont', plain(d.sandcontent), 'Chlorides', withUnit(d.chlorides, 'mg/L'), labels.right, plain(result2)]
   ];
 
   for (const r of rows) {
@@ -927,7 +928,8 @@ export function pipeDailyReportPdf(res, data) {
   GREEN = /^#[0-9a-fA-F]{6}$/.test(reportSettings.pdf_accent_color || '')
     ? reportSettings.pdf_accent_color.toUpperCase()
     : '#267544';
-  const renderData = { ...data, reportSettings };
+  // Print dropdown labels (what users picked in the form), not stored codes.
+  const renderData = { ...data, details: labelledDetails(data.details || {}), reportSettings };
 
   const doc = new PDFDocument({
     size: PAGE.size,

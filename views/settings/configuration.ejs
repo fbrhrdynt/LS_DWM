@@ -37,8 +37,8 @@
 
   <details class="config-hint">
     <summary>How labels and codes work</summary>
-    <p><strong>Label</strong> is what people pick in the form. <strong>Code</strong> is stored in the report and printed on the PDF and Excel exports, so it can't be changed after creation.</p>
-    <p>Options used in reports can't be deleted. Deactivate them instead: they disappear from new choices, but old reports keep their value.</p>
+    <p><strong>Label</strong> is what people pick in the form, and it is printed on the PDF and Excel exports. <strong>Code</strong> is the internal ID saved in each report.</p>
+    <p>Changing a code also updates every report that uses it. Options used in reports can't be deleted; deactivate them instead so old reports keep their value.</p>
   </details>
 
   <div class="config-lists">
@@ -98,12 +98,14 @@
 
   <form method="post" class="sheet-form" data-form="update">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-    <label><span>Label</span><input name="label" maxlength="120" required></label>
+    <label><span>Label <small>(shown in the form, PDF and Excel)</small></span><input name="label" maxlength="120" required></label>
+    <label><span>Code <small>(internal ID)</small></span><input name="value" maxlength="60" required pattern="[A-Za-z0-9][A-Za-z0-9 &amp;._/\-]*" autocapitalize="characters" spellcheck="false"></label>
+    <p class="sheet-note sheet-warning" data-code-warning hidden></p>
     <label data-group-field><span>Group</span>
       <select name="group"><option value="water">Water-based</option><option value="oil">Oil-based</option></select>
     </label>
     <p class="sheet-note" data-group-locked>Built-in fluid types keep their group because Active Mud formulas depend on it.</p>
-    <button class="primary-button sheet-primary" type="submit">Save label</button>
+    <button class="primary-button sheet-primary" type="submit">Save changes</button>
   </form>
 
   <div class="sheet-actions">
@@ -127,7 +129,7 @@
   <form method="post" class="sheet-form" data-form="add">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <label><span>Label</span><input name="label" maxlength="120" required placeholder="e.g. DE-1000 VFD"></label>
-    <label><span>Code <small>(optional, made from the label if empty)</small></span><input name="value" maxlength="60" placeholder="e.g. 1000VFD" pattern="[A-Za-z0-9][A-Za-z0-9 &amp;._/\-]*" autocapitalize="characters"></label>
+    <label><span>Code <small>(internal ID, optional, made from the label if empty)</small></span><input name="value" maxlength="60" placeholder="e.g. 1000VFD" pattern="[A-Za-z0-9][A-Za-z0-9 &amp;._/\-]*" autocapitalize="characters" spellcheck="false"></label>
     <label data-group-field><span>Group</span>
       <select name="group"><option value="water">Water-based</option><option value="oil">Oil-based</option></select>
     </label>

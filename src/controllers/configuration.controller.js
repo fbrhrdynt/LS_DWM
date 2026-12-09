@@ -46,8 +46,10 @@ export const addOption = handle((req, listKey) => {
 });
 
 export const editOption = handle((req, listKey) => {
-  updateOption(listKey, req.params.optionId, req.body);
-  return 'Option updated.';
+  const result = updateOption(listKey, req.params.optionId, req.body);
+  if (!result.codeChanged) return 'Option updated.';
+  return `Option updated. Code changed from ${result.oldValue} to ${result.newValue}` +
+    (result.recordsUpdated ? ` in ${result.recordsUpdated} report field(s).` : '.');
 });
 
 export const toggleOption = handle((req, listKey) => {

@@ -30,15 +30,26 @@
     if (row) {
       const d = row.dataset;
       const url = `${base(d.list)}/${encodeURIComponent(d.id)}`;
+      const usage = Number(d.usage || 0);
       optionSheet.querySelector('[data-sheet-list]').textContent = d.listTitle;
       optionSheet.querySelector('[data-sheet-title]').textContent = d.label;
       optionSheet.querySelector('[data-sheet-code]').textContent = d.value;
-      const usage = Number(d.usage || 0);
       optionSheet.querySelector('[data-sheet-usage]').textContent = usage ? `· used in ${usage} report record${usage === 1 ? '' : 's'}` : '· not used yet';
 
       const update = optionSheet.querySelector('[data-form="update"]');
       update.action = `${url}/update`;
       update.elements.label.value = d.label;
+      update.elements.value.value = d.value;
+      const warning = update.querySelector('[data-code-warning]');
+      const showWarning = () => {
+        const changed = update.elements.value.value.trim().toUpperCase() !== d.value;
+        warning.hidden = !changed;
+        warning.textContent = usage
+          ? `Changing the code also updates ${usage} report record${usage === 1 ? '' : 's'} that use ${d.value}.`
+          : 'No report uses this option yet, so only the code changes.';
+      };
+      update.elements.value.oninput = showWarning;
+      showWarning();
       const groupEditable = d.hasGroup === '1' && d.system !== '1';
       update.querySelector('[data-group-field]').hidden = !groupEditable;
       update.elements.group.disabled = !groupEditable;

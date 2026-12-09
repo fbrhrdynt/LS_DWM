@@ -23,7 +23,7 @@ import systemRoutes from './routes/system.routes.js';
 import legacyCompatRoutes from './routes/legacy-compat.routes.js';
 import { formatReportNumber } from './services/report-sequence.js';
 import { pingDatabase } from './config/db.js';
-import { dropdownOptions, optionLabel } from './services/config-options.service.js';
+import { displayLabel, dropdownOptions } from './services/config-options.service.js';
 import configurationRoutes from './routes/configuration.routes.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -45,10 +45,10 @@ app.disable('x-powered-by');
 app.set('view engine', 'ejs');
 app.set('views', path.join(rootDir, 'views'));
 app.locals.appName = 'MudAxis';
-app.locals.assetVersion = `${APP_VERSION}-theme3`;
+app.locals.assetVersion = `${APP_VERSION}-theme4`;
 app.locals.formatReportNo = formatReportNumber;
 app.locals.dropdownOptions = dropdownOptions;
-app.locals.optionLabel = optionLabel;
+app.locals.optionLabel = displayLabel;
 
 app.use(helmet({
   crossOriginEmbedderPolicy: false,
