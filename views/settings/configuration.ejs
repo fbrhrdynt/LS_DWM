@@ -28,21 +28,17 @@
     <div>
       <p class="eyebrow">Settings</p>
       <h1>Configuration Data</h1>
-      <p class="muted">Dropdown choices used in the daily report form. Tap an option to edit it.</p>
+      <p class="muted">The choices people pick from in the daily report form.</p>
     </div>
   </div>
 
   <% if (notice) { %><div class="alert info" role="status"><%= notice %></div><% } %>
   <% if (error) { %><div class="alert error" role="alert"><%= error %></div><% } %>
 
-  <details class="config-hint">
-    <summary>How labels and codes work</summary>
-    <p><strong>Label</strong> is what people pick in the form, and it is printed on the PDF and Excel exports. <strong>Code</strong> is the internal ID saved in each report.</p>
-    <p>Changing a code also updates every report that uses it. Options used in reports can't be deleted; deactivate them instead so old reports keep their value.</p>
-  </details>
+  <p class="config-intro">Tap an option to rename, reorder, hide or remove it. Each name can only be used once per list.</p>
 
   <div class="config-lists">
-  <% lists.forEach((list, listIndex) => { const activeCount = list.options.filter(o => o.active).length; %>
+  <% lists.forEach((list, listIndex) => { const activeCount = list.options.filter(o => o.active).length; const dupes = list.options.filter(o => o.duplicate).length; %>
     <details class="config-list" id="list-<%= list.key %>" <%= listIndex === 0 ? 'open' : '' %>>
       <summary class="config-list-head">
         <span class="config-list-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="<%= listIcon[list.key] || listIcon.centrifuge_model %>"/></svg></span>
@@ -50,7 +46,8 @@
           <strong><%= list.title %></strong>
           <small><%= list.usedIn %></small>
         </span>
-        <span class="config-count" title="Active options"><%= activeCount %><% if (activeCount !== list.options.length) { %><small>/<%= list.options.length %></small><% } %></span>
+        <% if (dupes) { %><span class="config-warn" title="Some names are used twice">Duplicates</span><% } %>
+        <span class="config-count" title="Options shown in the form"><%= activeCount %></span>
         <span class="config-list-chevron"><%- icon.chevron %></span>
       </summary>
 
@@ -67,10 +64,12 @@
               <span class="option-dot" aria-hidden="true"></span>
               <span class="option-text">
                 <strong><%= option.label %></strong>
-                <small><code><%= option.value %></code><% if (list.hasGroup && option.group) { %> · <%= list.groups[option.group] %><% } %><% if (!option.active) { %> · Inactive<% } %></small>
+                <small>Code <code><%= option.value %></code><% if (list.hasGroup && option.group) { %> · <%= list.groups[option.group] %><% } %></small>
               </span>
-              <span class="option-usage" title="Report records using this option"><%= option.usage ? `${option.usage} used` : 'Unused' %></span>
-              <span class="option-more"><%- icon.more %></span>
+              <% if (option.duplicate) { %><span class="option-tag is-warn">Duplicate</span><% } %>
+              <% if (!option.active) { %><span class="option-tag">Hidden</span><% } %>
+              <span class="option-usage" title="Reports using this option"><%= option.usage ? `${option.usage} report${option.usage === 1 ? '' : 's'}` : '' %></span>
+              <span class="option-more"><%- icon.chevron %></span>
             </button>
           </li>
         <% }) %>
@@ -91,30 +90,47 @@
     <div>
       <p class="sheet-eyebrow" data-sheet-list></p>
       <h2 id="optionSheetTitle" data-sheet-title>Option</h2>
-      <p class="sheet-meta"><code data-sheet-code></code> <span data-sheet-usage></span></p>
+      <p class="sheet-meta" data-sheet-usage></p>
     </div>
     <button type="button" class="sheet-close" data-sheet-close aria-label="Close"><%- icon.close %></button>
   </div>
 
   <form method="post" class="sheet-form" data-form="update">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-    <label><span>Label <small>(shown in the form, PDF and Excel)</small></span><input name="label" maxlength="120" required></label>
-    <label><span>Code <small>(internal ID)</small></span><input name="value" maxlength="60" required pattern="[A-Za-z0-9][A-Za-z0-9 &amp;._/\-]*" autocapitalize="characters" spellcheck="false"></label>
-    <p class="sheet-note sheet-warning" data-code-warning hidden></p>
+    <label><span>Name</span><input name="label" maxlength="120" required autocomplete="off"></label>
     <label data-group-field><span>Group</span>
       <select name="group"><option value="water">Water-based</option><option value="oil">Oil-based</option></select>
     </label>
     <p class="sheet-note" data-group-locked>Built-in fluid types keep their group because Active Mud formulas depend on it.</p>
-    <button class="primary-button sheet-primary" type="submit">Save changes</button>
+    <details class="sheet-advanced">
+      <summary>Advanced: code <code data-sheet-code></code></summary>
+      <label><span>Code <small>(saved in reports; the name is what people see)</small></span><input name="value" maxlength="60" required pattern="[A-Za-z0-9][A-Za-z0-9 &amp;._/\-]*" autocapitalize="characters" spellcheck="false"></label>
+      <p class="sheet-note sheet-warning" data-code-warning hidden></p>
+    </details>
+    <button class="primary-button sheet-primary" type="submit">Save</button>
   </form>
 
   <div class="sheet-actions">
-    <form method="post" data-form="move-up"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="direction" value="up"><button class="sheet-action" type="submit"><%- icon.up %><span>Move up</span></button></form>
-    <form method="post" data-form="move-down"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="direction" value="down"><button class="sheet-action" type="submit"><%- icon.down %><span>Move down</span></button></form>
-    <form method="post" data-form="active"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="active" value="0"><button class="sheet-action" type="submit" data-active-button><%- icon.hide %><span>Deactivate</span></button></form>
-    <form method="post" data-form="delete" data-confirm="Delete this option?"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="sheet-action is-danger" type="submit"><%- icon.trash %><span>Delete</span></button></form>
+    <form method="post" data-form="move-up"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="direction" value="up"><button class="sheet-action" type="submit"><%- icon.up %><span>Up</span></button></form>
+    <form method="post" data-form="move-down"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="direction" value="down"><button class="sheet-action" type="submit"><%- icon.down %><span>Down</span></button></form>
+    <form method="post" data-form="active"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="active" value="0"><button class="sheet-action" type="submit" data-active-button><%- icon.hide %><span>Hide</span></button></form>
   </div>
-  <p class="sheet-note" data-delete-note>Used in reports, so it can't be deleted. Deactivate it to hide it from new choices.</p>
+
+  <div class="sheet-remove">
+    <h3>Remove</h3>
+    <form method="post" data-form="delete" data-confirm="Delete this option?">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <p class="sheet-note">Not used in any report, so it can be deleted.</p>
+      <button class="sheet-action is-danger" type="submit"><%- icon.trash %><span>Delete</span></button>
+    </form>
+    <form method="post" data-form="replace" data-confirm="Replace this option? Reports using it will switch to the one you picked.">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <label><span data-replace-hint>Used in reports. Pick the option they should use instead:</span>
+        <select name="target_id" required data-replace-select></select>
+      </label>
+      <button class="sheet-action is-danger" type="submit"><%- icon.trash %><span>Replace &amp; remove</span></button>
+    </form>
+  </div>
 </dialog>
 
 <dialog class="sheet" id="addSheet" aria-labelledby="addSheetTitle">
@@ -128,12 +144,15 @@
   </div>
   <form method="post" class="sheet-form" data-form="add">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-    <label><span>Label</span><input name="label" maxlength="120" required placeholder="e.g. DE-1000 VFD"></label>
-    <label><span>Code <small>(internal ID, optional, made from the label if empty)</small></span><input name="value" maxlength="60" placeholder="e.g. 1000VFD" pattern="[A-Za-z0-9][A-Za-z0-9 &amp;._/\-]*" autocapitalize="characters" spellcheck="false"></label>
+    <label><span>Name</span><input name="label" maxlength="120" required placeholder="e.g. WSM05" autocomplete="off"></label>
     <label data-group-field><span>Group</span>
       <select name="group"><option value="water">Water-based</option><option value="oil">Oil-based</option></select>
     </label>
-    <button class="primary-button sheet-primary" type="submit"><%- icon.plus %><span>Add option</span></button>
+    <details class="sheet-advanced">
+      <summary>Advanced: custom code</summary>
+      <label><span>Code <small>(optional, made from the name if empty)</small></span><input name="value" maxlength="60" pattern="[A-Za-z0-9][A-Za-z0-9 &amp;._/\-]*" autocapitalize="characters" spellcheck="false"></label>
+    </details>
+    <button class="primary-button sheet-primary" type="submit"><%- icon.plus %><span>Add</span></button>
   </form>
 </dialog>
 

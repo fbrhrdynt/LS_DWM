@@ -20,60 +20,81 @@
     sheet.classList.remove('is-visible');
     document.body.classList.remove('sheet-open');
     setTimeout(() => {
-      if (sheet.open) sheet.close?.() ?? sheet.removeAttribute('open');
+      if (sheet.open) {
+        if (typeof sheet.close === 'function') sheet.close(); else sheet.removeAttribute('open');
+      }
       lastTrigger?.focus({ preventScroll: true });
     }, 180);
+  }
+
+  function fillOptionSheet(row) {
+    const d = row.dataset;
+    const url = `${base(d.list)}/${encodeURIComponent(d.id)}`;
+    const usage = Number(d.usage || 0);
+
+    optionSheet.querySelector('[data-sheet-list]').textContent = d.listTitle;
+    optionSheet.querySelector('[data-sheet-title]').textContent = d.label;
+    optionSheet.querySelector('[data-sheet-code]').textContent = d.value;
+    optionSheet.querySelector('[data-sheet-usage]').textContent = usage
+      ? `Used in ${usage} report${usage === 1 ? '' : 's'}${d.active === '1' ? '' : ' · hidden from new choices'}`
+      : `Not used in any report yet${d.active === '1' ? '' : ' · hidden from new choices'}`;
+
+    // Name / group / code
+    const update = optionSheet.querySelector('[data-form="update"]');
+    update.action = `${url}/update`;
+    update.elements.label.value = d.label;
+    update.elements.value.value = d.value;
+    update.querySelector('.sheet-advanced').open = false;
+    const groupEditable = d.hasGroup === '1' && d.system !== '1';
+    update.querySelector('[data-group-field]').hidden = !groupEditable;
+    update.elements.group.disabled = !groupEditable;
+    if (groupEditable) update.elements.group.value = d.group || 'water';
+    update.querySelector('[data-group-locked]').hidden = !(d.hasGroup === '1' && d.system === '1');
+    const warning = update.querySelector('[data-code-warning]');
+    const showWarning = () => {
+      const changed = update.elements.value.value.trim().toUpperCase() !== d.value;
+      warning.hidden = !changed;
+      warning.textContent = usage
+        ? `The ${usage} report${usage === 1 ? '' : 's'} using ${d.value} will be updated to the new code.`
+        : 'No report uses this option yet, so only the code changes.';
+    };
+    update.elements.value.oninput = showWarning;
+    showWarning();
+
+    // Order + show/hide
+    const up = optionSheet.querySelector('[data-form="move-up"]');
+    const down = optionSheet.querySelector('[data-form="move-down"]');
+    up.action = down.action = `${url}/move`;
+    up.querySelector('button').disabled = d.first === '1';
+    down.querySelector('button').disabled = d.last === '1';
+    const active = optionSheet.querySelector('[data-form="active"]');
+    active.action = `${url}/active`;
+    const isActive = d.active === '1';
+    active.elements.active.value = isActive ? '0' : '1';
+    active.querySelector('[data-active-button]').innerHTML = `${isActive ? ICON_HIDE : ICON_SHOW}<span>${isActive ? 'Hide' : 'Show'}</span>`;
+
+    // Remove: delete when unused, otherwise replace with another option
+    const del = optionSheet.querySelector('[data-form="delete"]');
+    del.action = `${url}/delete`;
+    del.dataset.confirm = `Delete "${d.label}"?`;
+    del.hidden = usage > 0;
+
+    const replace = optionSheet.querySelector('[data-form="replace"]');
+    replace.action = `${url}/replace`;
+    const select = replace.querySelector('[data-replace-select]');
+    const others = [...document.querySelectorAll(`[data-option-sheet][data-list="${CSS.escape(d.list)}"]`)]
+      .filter(el => el.dataset.id !== d.id);
+    select.replaceChildren(new Option('Choose an option…', ''),
+      ...others.map(el => new Option(`${el.dataset.label} (${el.dataset.value})${el.dataset.active === '1' ? '' : ' · hidden'}`, el.dataset.id)));
+    replace.hidden = usage === 0 || !others.length;
+    replace.dataset.confirm = `Replace "${d.label}"? ${usage} report${usage === 1 ? '' : 's'} will switch to the option you picked, then "${d.label}" is removed.`;
+    optionSheet.querySelector('.sheet-remove').hidden = del.hidden && replace.hidden;
   }
 
   document.addEventListener('click', event => {
     const row = event.target.closest('[data-option-sheet]');
     if (row) {
-      const d = row.dataset;
-      const url = `${base(d.list)}/${encodeURIComponent(d.id)}`;
-      const usage = Number(d.usage || 0);
-      optionSheet.querySelector('[data-sheet-list]').textContent = d.listTitle;
-      optionSheet.querySelector('[data-sheet-title]').textContent = d.label;
-      optionSheet.querySelector('[data-sheet-code]').textContent = d.value;
-      optionSheet.querySelector('[data-sheet-usage]').textContent = usage ? `· used in ${usage} report record${usage === 1 ? '' : 's'}` : '· not used yet';
-
-      const update = optionSheet.querySelector('[data-form="update"]');
-      update.action = `${url}/update`;
-      update.elements.label.value = d.label;
-      update.elements.value.value = d.value;
-      const warning = update.querySelector('[data-code-warning]');
-      const showWarning = () => {
-        const changed = update.elements.value.value.trim().toUpperCase() !== d.value;
-        warning.hidden = !changed;
-        warning.textContent = usage
-          ? `Changing the code also updates ${usage} report record${usage === 1 ? '' : 's'} that use ${d.value}.`
-          : 'No report uses this option yet, so only the code changes.';
-      };
-      update.elements.value.oninput = showWarning;
-      showWarning();
-      const groupEditable = d.hasGroup === '1' && d.system !== '1';
-      update.querySelector('[data-group-field]').hidden = !groupEditable;
-      update.elements.group.disabled = !groupEditable;
-      if (groupEditable) update.elements.group.value = d.group || 'water';
-      update.querySelector('[data-group-locked]').hidden = !(d.hasGroup === '1' && d.system === '1');
-
-      const up = optionSheet.querySelector('[data-form="move-up"]');
-      const down = optionSheet.querySelector('[data-form="move-down"]');
-      up.action = down.action = `${url}/move`;
-      up.querySelector('button').disabled = d.first === '1';
-      down.querySelector('button').disabled = d.last === '1';
-
-      const active = optionSheet.querySelector('[data-form="active"]');
-      active.action = `${url}/active`;
-      const isActive = d.active === '1';
-      active.elements.active.value = isActive ? '0' : '1';
-      active.querySelector('[data-active-button]').innerHTML = `${isActive ? ICON_HIDE : ICON_SHOW}<span>${isActive ? 'Deactivate' : 'Activate'}</span>`;
-
-      const del = optionSheet.querySelector('[data-form="delete"]');
-      del.action = `${url}/delete`;
-      del.dataset.confirm = `Delete "${d.label}"?`;
-      del.hidden = usage > 0;
-      optionSheet.querySelector('[data-delete-note]').hidden = usage === 0;
-
+      fillOptionSheet(row);
       open(optionSheet, row);
       return;
     }
@@ -85,6 +106,7 @@
       addSheet.querySelector('[data-sheet-list]').textContent = d.listTitle;
       form.action = base(d.list);
       form.reset();
+      form.querySelector('.sheet-advanced').open = false;
       const hasGroup = d.hasGroup === '1';
       form.querySelector('[data-group-field]').hidden = !hasGroup;
       form.elements.group.disabled = !hasGroup;

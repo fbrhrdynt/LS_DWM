@@ -6,6 +6,7 @@ import {
   configurationPage,
   editOption,
   removeOption,
+  replaceOption,
   reorderOption,
   toggleOption
 } from '../controllers/configuration.controller.js';
@@ -19,5 +20,6 @@ router.post('/settings/configuration/:listKey/options/:optionId/update', ...mast
 router.post('/settings/configuration/:listKey/options/:optionId/active', ...masterOnly, toggleOption);
 router.post('/settings/configuration/:listKey/options/:optionId/move', ...masterOnly, reorderOption);
 router.post('/settings/configuration/:listKey/options/:optionId/delete', ...masterOnly, removeOption);
+router.post('/settings/configuration/:listKey/options/:optionId/replace', ...masterOnly, replaceOption);
 
 export default router;

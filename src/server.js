@@ -45,7 +45,7 @@ app.disable('x-powered-by');
 app.set('view engine', 'ejs');
 app.set('views', path.join(rootDir, 'views'));
 app.locals.appName = 'MudAxis';
-app.locals.assetVersion = `${APP_VERSION}-theme4`;
+app.locals.assetVersion = `${APP_VERSION}-theme5`;
 app.locals.formatReportNo = formatReportNumber;
 app.locals.dropdownOptions = dropdownOptions;
 app.locals.optionLabel = displayLabel;

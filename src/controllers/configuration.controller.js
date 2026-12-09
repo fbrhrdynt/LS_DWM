@@ -4,6 +4,7 @@ import {
   createOption,
   deleteOption,
   listsForAdmin,
+  mergeOption,
   moveOption,
   setOptionActive,
   updateOption
@@ -66,4 +67,9 @@ export const removeOption = handle((req, listKey) => {
 export const reorderOption = handle((req, listKey) => {
   moveOption(listKey, req.params.optionId, req.body.direction === 'up' ? 'up' : 'down');
   return 'Order updated.';
+});
+
+export const replaceOption = handle((req, listKey) => {
+  const result = mergeOption(listKey, req.params.optionId, req.body.target_id);
+  return `"${result.from}" replaced by "${result.to}"` + (result.moved ? ` in ${result.moved} report field(s).` : '.');
 });

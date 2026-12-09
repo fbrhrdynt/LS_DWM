@@ -248,7 +248,11 @@ export function listsForAdmin() {
     usedIn: list.usedIn,
     hasGroup: Boolean(list.hasGroup),
     groups: list.groups || null,
-    options: data[key].map(option => ({ ...option, usage: usageCount(key, option.value) }))
+    options: data[key].map(option => ({
+      ...option,
+      usage: usageCount(key, option.value),
+      duplicate: data[key].some(o => o.id !== option.id && o.label.toLowerCase() === option.label.toLowerCase())
+    }))
   }));
 }
 
@@ -263,11 +267,20 @@ function cleanGroup(list, raw) {
   return group;
 }
 
+function assertUniqueLabel(key, label, exceptId = 0) {
+  const clash = get(
+    'SELECT label FROM config_options WHERE list_key = ? AND lower(label) = lower(?) AND id != ? LIMIT 1',
+    [key, label, Number(exceptId)]
+  );
+  if (clash) throw new ConfigInputError(`"${clash.label}" already exists in ${CONFIG_LISTS[key].title}. Use a different name.`);
+}
+
 export function createOption(key, input) {
   const list = requireList(key);
   const label = cleanText(input.label, 120);
+  if (!label) throw new ConfigInputError('Name is required.');
+  assertUniqueLabel(key, label);
   const value = cleanText(input.value, 60).toUpperCase() || label.toUpperCase().replace(/[^A-Z0-9]+/g, '');
-  if (!label) throw new ConfigInputError('Label is required.');
   if (!value) throw new ConfigInputError('Code is required.');
   if (!/^[A-Z0-9][A-Z0-9 &._\/-]*$/.test(value)) {
     throw new ConfigInputError('Code may contain letters, numbers, spaces and & . _ / - only.');
@@ -312,7 +325,8 @@ export function updateOption(key, id, input) {
   const list = requireList(key);
   const row = requireOption(key, id);
   const label = cleanText(input.label, 120);
-  if (!label) throw new ConfigInputError('Label is required.');
+  if (!label) throw new ConfigInputError('Name is required.');
+  assertUniqueLabel(key, label, row.id);
   // Built-in fluid types keep their group: Active Mud formulas depend on it.
   const group = list.hasGroup && !Number(row.is_system) ? cleanGroup(list, input.group) : row.option_group;
   const oldValue = String(row.value);
@@ -367,6 +381,29 @@ export function deleteOption(key, id) {
   run('DELETE FROM config_options WHERE id = ?', [row.id]);
   invalidate();
   return row.label;
+}
+
+/**
+ * Replace one option with another: every report field holding the source
+ * code gets the target code, then the source option is deleted. Used to
+ * clean up duplicates without losing report data.
+ */
+export function mergeOption(key, id, targetId) {
+  const list = requireList(key);
+  const source = requireOption(key, id);
+  const target = requireOption(key, targetId);
+  if (Number(source.id) === Number(target.id)) throw new ConfigInputError('Choose a different option to replace it with.');
+  const moved = transaction(() => {
+    let total = 0;
+    for (const column of list.columns) {
+      total += Number(run(`UPDATE details SET "${column}" = ? WHERE "${column}" = ?`, [target.value, source.value])?.changes || 0);
+    }
+    run('DELETE FROM config_options WHERE id = ?', [source.id]);
+    if (!Number(target.active)) run(`UPDATE config_options SET active = 1, updated_at = datetime('now') WHERE id = ?`, [target.id]);
+    return total;
+  });
+  invalidate();
+  return { from: source.label, to: target.label, moved };
 }
 
 export function moveOption(key, id, direction) {

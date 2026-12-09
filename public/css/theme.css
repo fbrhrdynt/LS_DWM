@@ -473,6 +473,30 @@ html[data-theme="dark"] .config-list .config-list-icon { background: var(--surfa
 .config-add-button:hover { background: var(--accent-soft); border-color: var(--accent); }
 .config-add-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
 
+.config-intro { margin: -6px 0 14px; color: var(--muted); font-size: 13px; }
+.config-warn { flex: none; padding: 2px 8px; border-radius: 999px; background: var(--orange); color: #8a5310; font-size: 11px; font-weight: 700; }
+html[data-theme="dark"] .config-warn { color: var(--warning); }
+.option-tag { flex: none; padding: 1px 7px; border-radius: 6px; background: var(--surface-3); color: var(--muted); font-size: 11px; font-weight: 650; }
+.option-tag.is-warn { background: var(--orange); color: #8a5310; }
+html[data-theme="dark"] .option-tag.is-warn { color: var(--warning); }
+.option-text small code { font-size: 11px; color: var(--text); opacity: .8; }
+.option-more svg { fill: none !important; stroke: var(--subtle); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; width: 18px; height: 18px; }
+.sheet-advanced { border: 1px solid var(--line); border-radius: 11px; padding: 0 12px; }
+.sheet-advanced > summary { cursor: pointer; padding: 10px 0; font-size: 13px; font-weight: 600; color: var(--muted); list-style: none; }
+.sheet-advanced > summary::-webkit-details-marker { display: none; }
+.sheet-advanced > summary::after { content: " ›"; }
+.sheet-advanced[open] > summary::after { content: " ⌄"; }
+.sheet-advanced > summary code { margin-left: 4px; padding: 1px 6px; border-radius: 5px; background: var(--surface-2); color: var(--text); font-size: 11.5px; }
+.sheet-advanced[open] { padding-bottom: 12px; }
+.sheet-advanced label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
+.sheet-actions { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+.sheet-remove { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); display: grid; gap: 10px; }
+.sheet-remove[hidden], .sheet-remove form[hidden] { display: none; }
+.sheet-remove h3 { margin: 0; font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.sheet-remove form { display: grid; gap: 8px; margin: 0; }
+.sheet-remove .sheet-note { margin: 0; }
+.sheet-remove label { display: grid; gap: 6px; font-size: 13px; font-weight: 500; color: var(--muted); }
+
 /* ------------------------------------------------------- bottom sheet */
 dialog.sheet {
   width: min(560px, 100%); max-width: 100%; max-height: min(88dvh, 720px); margin: auto auto 0; padding: 8px 20px calc(20px + env(safe-area-inset-bottom));
