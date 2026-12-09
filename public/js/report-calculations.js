@@ -8,6 +8,10 @@
   try { context = JSON.parse(contextNode?.textContent || '{}'); } catch { context = {}; }
 
   const BBL_PER_M3 = 6.2898;
+  const FT_PER_M = 3.28084;
+  // Same formula set as the server (Settings > Calculations).
+  const corrected = context.calcVersion === 'corrected';
+  const mudSg = mw => (corrected && mw > 0 && mw <= 3 ? mw : mw / 8.33);
   const $ = (name) => form.elements.namedItem(name);
   const num = (value) => {
     const parsed = Number(String(value ?? '').replaceAll(',', '').trim());
@@ -40,12 +44,14 @@
     const bitsize = val('bitsize');
     const curdepth = val('curdepth');
     const previous = val('depth1bef');
-    const bbl = ((bitsize ** 2) / 1029) * (curdepth - previous) * 1.1;
+    const metreDepth = String($('depth_each')?.value || context.details?.depth_each || '').toLowerCase().startsWith('metre');
+    const bbl = ((bitsize ** 2) / 1029) * (curdepth - previous) * (corrected && metreDepth ? FT_PER_M : 1) * 1.1;
     const unit = String($('volholeunit')?.value || '').toLowerCase();
     set('volholedrill', unit === 'bbls' ? bbl : bbl / BBL_PER_M3, 2);
 
     const mwUnit = $('mwunit');
-    if (mwUnit) mwUnit.value = val('mudweight') >= 8.33 ? 'ppg' : 'sp.gr';
+    const mw = val('mudweight');
+    if (mwUnit) mwUnit.value = corrected ? (mw > 0 && mw <= 3 ? 'sp.gr' : 'ppg') : (mw >= 8.33 ? 'ppg' : 'sp.gr');
   }
 
   function calculateCentrifuge(prefix) {
@@ -65,7 +71,11 @@
 
     let massCake;
     let volCake;
-    if (unit.includes('bbl')) {
+    if (corrected) {
+      const wetLb = cakeFlow * 60 * cakeDensity * runningHour;
+      massCake = unit.includes('bbl') ? wetLb * 0.45359237 / 1000 : wetLb;
+      volCake = unit.includes('bbl') ? volCakeBbl : volCakeBbl / BBL_PER_M3;
+    } else if (unit.includes('bbl')) {
       massCake = massMton;
       volCake = volCakeBbl;
     } else {
@@ -92,7 +102,9 @@
     const feedRate = runHour > 0 && delta !== 0
       ? (42 / (60 * runHour)) * volDischarge * (underflowDens - overflowDens) / delta
       : 0;
-    const volMud = mudCuttings * volDischarge * (1 + mudCuttings);
+    const volMud = corrected
+      ? ((1 + mudCuttings) !== 0 ? mudCuttings * volDischarge / (1 + mudCuttings) : 0)
+      : mudCuttings * volDischarge * (1 + mudCuttings);
     set('feed_rate', feedRate, 2);
     set('volmud_discharge', volMud, 2);
   }
@@ -127,7 +139,7 @@
       if (massWet !== 0 && sgdrillsolid !== 0 && basefluid !== 0 && sgbasefluid !== 0) {
         const bfFraction = basefluid / 100;
         const volBf = bfFraction !== 0 ? baseFluidVol / bfFraction : 0;
-        const adjusted = (massWet - ((mudweight / 8.33) * volBf)) / sgdrillsolid;
+        const adjusted = (massWet - (mudSg(mudweight) * volBf)) / sgdrillsolid;
         moc = adjusted !== 0 ? volBf / adjusted : 0;
       }
 
@@ -180,6 +192,25 @@
     const di = context.desilter || {};
     const rt = context.retort || {};
     const n = num;
+
+    if (corrected) {
+      const hole = n(d.volholedrill);
+      const cduPct = String(rt.rt_cdu_percofcutting ?? '').trim() === '' ? 80 : n(rt.rt_cdu_percofcutting);
+      const wmCdu = hole * cduPct / 100;
+      const womCdu = wmCdu * n(rt.rt_cdu_mudoncutting);
+      const split = u => { const v = n(u.vol_discharge), m = n(u.mudoncuttings); return (1 + m) !== 0 ? [v / (1 + m), v * m / (1 + m)] : [0, 0]; };
+      const [dsWm, dsWom] = split(ds);
+      const [diWm, diWom] = split(di);
+      let wmCf = 0, womCf = 0;
+      [1, 2, 3].forEach(i => { const m = n(rt[`rt_cf${i}_mudoncutting`]), mud = n(rt[`rt_cf${i}_volmuddisc`]); womCf += mud; wmCf += m !== 0 ? mud / m : 0; });
+      const wm = wmCdu + dsWm + diWm + wmCf;
+      const wom = womCdu + dsWom + diWom + womCf;
+      const den = wm * n(d.sgdrillsolid) + wom * mudSg(n(d.mudweight));
+      set('dailywaste_generated', wm + wom, 2);
+      set('avg_moc', wm !== 0 ? wom / wm : 0, 2);
+      set('avg_discharge', den !== 0 ? (wom * (n(d.basefluid) / 100) * n(d.sgbasefluid)) / den * 100 : 0, 2);
+      return;
+    }
 
     const wmFrwell = ((n(d.bitsize) / 1029) * n(d.volholedrill)) * 1.1;
     const wmFrsh12 = wmFrwell * 0.9;

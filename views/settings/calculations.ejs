@@ -1,0 +1,196 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+<%
+  const fmt = v => (typeof v === 'number' ? Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 }) : (v === '' || v === null || v === undefined ? '–' : v));
+  const isLegacy = active === 'legacy';
+  const changes = [
+    {
+      title: 'Daily Waste, Average MOC and Average Discharge',
+      where: 'Waste & Activity section, PDF, Excel',
+      legacy: [
+        'WM from well = (Bit size / 1029) × Hole volume × 1.1',
+        'WM Sh1/2 = WM Sh3/4 = WM from well × 0.9  →  WM to CDU = 0, so every CDU term is 0',
+        'Total WM adds the Desander/Desilter cuttings twice',
+        'WOM mud cleaner = WM Desander/Desilter (a cuttings value)',
+        'Avg MOC = Total WM / Total WOM',
+        'Avg Discharge = (WOM × SG BF × Base fluid %) / (WM × SG DS + WOM × MW/8.33) × 100'
+      ],
+      corrected: [
+        'WM (cuttings) = CDU: Hole volume × CDU % / 100 + Desander/Desilter: Vol discharge / (1 + MOC) + Centrifuges: Mud discharge / MOC',
+        'WOM (mud on cuttings) = CDU cuttings × CDU MOC + Desander/Desilter: Vol discharge × MOC / (1 + MOC) + Centrifuge mud discharge',
+        'Daily Waste = Total WM + Total WOM',
+        'Avg MOC = Total WOM / Total WM (mud volume per cuttings volume, same meaning as MOC elsewhere)',
+        'Avg Discharge (% OOC by weight) = WOM × (Base fluid % / 100) × SG BF / (WM × SG DS + WOM × Mud SG) × 100'
+      ],
+      why: 'The legacy controller multiplies the bit size by a volume that already contains it, cancels the CDU terms, counts the mud cleaner twice and uses the base-fluid percentage as a whole number (60 instead of 0.60). That is why report 1 showed an average discharge of 310.51 %, which is impossible. The corrected version is a plain volume balance of what each piece of equipment discharges, using the same MOC and % of cuttings values as the Retort and Volume Control sections.',
+      source: 'Legacy: app/Http/Controllers/DailyWasteController.php (lines 29–67 and 100–135). Corrected: volume balance using the Retort mud-on-cuttings method; OOC as base-fluid mass ÷ wet cuttings mass, the usual definition for oil-on-cuttings discharge reporting.'
+    },
+    {
+      title: 'Centrifuge wet discharge mass',
+      where: 'Centrifuge 1–3, PDF',
+      legacy: [
+        'bbls projects: Cake flow × 42 × Cake density × 0.45359237 / 1000 × Running hours (t)',
+        'm3 projects: CF1 = Cake flow × 42 × Cake density × Running hours (lb); CF2/CF3 = (t / Running hours) / 0.45359 × 1000 (lb per hour)'
+      ],
+      corrected: [
+        'Wet cake (lb) = Cake flow (gpm) × 60 (min/h) × Cake density (ppg) × Running hours',
+        'bbls projects: wet cake × 0.45359237 / 1000 (metric tonnes); m3 projects: wet cake in lb, the same for CF1, CF2 and CF3'
+      ],
+      why: 'Cake flow is in gallons per minute, so one hour is × 60 minutes, not × 42 (42 is gallons per barrel). Legacy results were about 30 % too low, and m3 projects mixed total lb (CF1) with lb per hour (CF2/CF3) under the same label.',
+      source: 'Legacy: resources/views/pages/wellinfo/cfuge1.blade.php line 276–278, cfuge2.blade.php line 243–252, cfuge3.blade.php line 164–173. Unit factors: 60 min/h, 1 lb = 0.45359237 kg.'
+    },
+    {
+      title: 'Desander / Desilter volume mud discharge',
+      where: 'Desander and Desilter sections, Daily Waste',
+      legacy: ['Volume mud discharge = MOC × Volume discharge × (1 + MOC)'],
+      corrected: ['Volume mud discharge = Volume discharge × MOC / (1 + MOC)'],
+      why: 'The discharged volume is cuttings plus the mud on them: Vol = C × (1 + MOC). The mud part is therefore Vol × MOC / (1 + MOC) — the same relation the centrifuge already uses. The legacy formula returns more mud than the total volume discharged once MOC is above about 0.6.',
+      source: 'Legacy: resources/views/pages/wellinfo/desanders.blade.php line 112, desilters.blade.php line 113.'
+    },
+    {
+      title: 'Hole volume when depth is in metres',
+      where: 'Well Data',
+      legacy: ['Hole volume (bbl) = Bit size² / 1029 × (Current − Previous depth) × 1.1, with the depth taken as feet even when the unit is metre'],
+      corrected: ['Same formula, but metre depths are first converted to feet (× 3.28084); m3 = bbl / 6.2898'],
+      why: 'Bit size² / 1029 is barrels per foot of hole. Using metres directly made metric hole volumes about 3.28 times too small. Projects that enter depth in feet are not affected.',
+      source: 'Legacy: resources/views/pages/wellinfo/wi.blade.php line 182–192. Hole capacity (bbl/ft) = D² / 1029.4, D in inches; 10 % washout allowance (× 1.1) kept.'
+    },
+    {
+      title: 'Mud weight entered as SG',
+      where: 'Well Data unit, Retort mud on cuttings, Daily Waste',
+      legacy: ['Unit = ppg when mud weight ≥ 8.33, otherwise sp.gr', 'Retort and Daily Waste always use Mud weight / 8.33'],
+      corrected: ['Values up to 3 are SG (sp.gr) and are used as is; larger values are ppg and are divided by 8.33'],
+      why: 'A mud weight typed as SG (for example 1.2) was divided by 8.33 a second time, and an 8.0 ppg oil mud was labelled sp.gr. Drilling fluids are roughly 0.8–2.6 SG or 6.5–22 ppg, so 3 separates the two units safely.',
+      source: 'Legacy: wi.blade.php line 174; retort-js.blade.php line 42; DailyWasteController.php line 67/133. Water = 8.33 ppg = 1.0 SG.'
+    }
+  ];
+  const unchanged = [
+    'Centrifuge cake discharge flow, centrate return and cake volume (mass balance, gpm × 60 / 42)',
+    'Desander / Desilter feed rate',
+    'Retort masses, base-fluid volume, mud on cuttings method, OOC per equipment, mud discharge for Shaker/CDU/centrifuges',
+    'Mud / Oil recovered and Volume Control (To/From Dryer, From CF1–3)',
+    'All rounding and the fixed % of cuttings discharged (Shaker 90, CDU 80, CF 100)'
+  ];
+  const changedReports = impact.filter(i => i.changedCount).length;
+%>
+
+<main class="page calc-page">
+  <%- include('../partials/settings-nav') %>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Settings</p>
+      <h1>Calculations</h1>
+      <p class="muted">Choose which formula set the reports use. You can switch back at any time.</p>
+    </div>
+  </div>
+
+  <% if (notice) { %><div class="alert info" role="status"><%= notice %></div><% } %>
+  <% if (error) { %><div class="alert error" role="alert"><%= error %></div><% } %>
+
+  <section class="calc-choices">
+    <article class="calc-choice <%= isLegacy ? 'is-active' : '' %>">
+      <div class="calc-choice-head">
+        <span class="calc-dot"></span>
+        <div><h2>Legacy formulas</h2><p>Exactly as the old Laravel app, frozen on <%= legacyDate %>.</p></div>
+        <% if (isLegacy) { %><span class="calc-badge">In use</span><% } %>
+      </div>
+      <% if (!isLegacy) { %>
+        <form method="post" action="/settings/calculations/switch" data-confirm="Restore the legacy formulas (as of <%= legacyDate %>)? All <%= impact.length %> report(s) will be recalculated. A database backup is made first.">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="version" value="legacy">
+          <button class="secondary-button calc-button" type="submit">Restore legacy formulas (as of <%= legacyDate %>)</button>
+        </form>
+      <% } %>
+    </article>
+    <article class="calc-choice <%= !isLegacy ? 'is-active' : '' %>">
+      <div class="calc-choice-head">
+        <span class="calc-dot"></span>
+        <div><h2>Corrected formulas</h2><p>Fixes the 5 issues explained below. Everything else is identical.</p></div>
+        <% if (!isLegacy) { %><span class="calc-badge">In use</span><% } %>
+      </div>
+      <% if (isLegacy) { %>
+        <form method="post" action="/settings/calculations/switch" data-confirm="Switch to the corrected formulas? All <%= impact.length %> report(s) will be recalculated, including validated ones. A database backup is made first and you can restore the legacy formulas later.">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="version" value="corrected">
+          <button class="primary-button calc-button" type="submit">Use corrected formulas</button>
+        </form>
+      <% } %>
+    </article>
+  </section>
+  <p class="calc-note">Switching recalculates every report (validated ones too) and saves a copy of the database first. Inputs typed by users are never changed — only the AUTO values.</p>
+
+  <section class="panel">
+    <div class="section-heading">
+      <div>
+        <h2>Impact on your reports</h2>
+        <p class="muted"><%= changedReports %> of <%= impact.length %> report(s) would show different AUTO values. Legacy vs corrected, calculated from the saved inputs.</p>
+      </div>
+    </div>
+    <% if (!impact.length) { %><div class="empty-state">No reports yet.</div><% } %>
+    <div class="calc-impact">
+    <% impact.forEach((item, i) => { const r = item.report; %>
+      <details class="calc-report" <%= i === 0 ? 'open' : '' %>>
+        <summary>
+          <strong>Report <%= formatReportNo(r.urut, r.id_wellinfo) %> · <%= r.wellname || '-' %></strong>
+          <small><%= r.curdate || '' %></small>
+          <span class="calc-changes <%= item.changedCount ? '' : 'is-none' %>"><%= item.changedCount ? `${item.changedCount} change${item.changedCount === 1 ? '' : 's'}` : 'No change' %></span>
+        </summary>
+        <div class="table-wrap"><table class="data-table calc-table">
+          <thead><tr><th>Value</th><th>Legacy</th><th>Corrected</th></tr></thead>
+          <tbody>
+          <% item.rows.forEach(row => { %>
+            <tr class="<%= row.changed ? 'is-changed' : '' %>">
+              <td><%= row.label %></td>
+              <td><%= fmt(row.legacy) %> <small><%= row.unit %></small></td>
+              <td><%= fmt(row.corrected) %> <small><%= row.unit %></small></td>
+            </tr>
+          <% }) %>
+          </tbody>
+        </table></div>
+      </details>
+    <% }) %>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="section-heading"><div><h2>What changes and why</h2><p class="muted">Each item shows the legacy formula, the corrected one, the reason and where it comes from.</p></div></div>
+    <div class="calc-explain">
+    <% changes.forEach((c, i) => { %>
+      <details class="calc-item" <%= i === 0 ? 'open' : '' %>>
+        <summary><span class="calc-num"><%= i + 1 %></span><span><strong><%= c.title %></strong><small><%= c.where %></small></span></summary>
+        <div class="calc-compare">
+          <div class="calc-old"><h3>Legacy</h3><ul><% c.legacy.forEach(f => { %><li><code><%= f %></code></li><% }) %></ul></div>
+          <div class="calc-new"><h3>Corrected</h3><ul><% c.corrected.forEach(f => { %><li><code><%= f %></code></li><% }) %></ul></div>
+        </div>
+        <p><strong>Why:</strong> <%= c.why %></p>
+        <p class="calc-source"><strong>Source:</strong> <%= c.source %></p>
+      </details>
+    <% }) %>
+    </div>
+    <h3 class="calc-subhead">Not changed (identical in both sets)</h3>
+    <ul class="calc-unchanged"><% unchanged.forEach(u => { %><li><%= u %></li><% }) %></ul>
+    <p class="calc-source">Legacy references are to the old app repository <code>fbrhrdynt/hrdynt_hlbss</code> (commit 7f303db). Common constants: 42 gal/bbl, 6.2898 bbl/m³, 3.28084 ft/m, 8.33 ppg water, 1 lb = 0.45359237 kg.</p>
+  </section>
+
+  <section class="panel">
+    <div class="section-heading"><div><h2>History</h2><p class="muted">Every switch, with the database backup taken just before it.</p></div></div>
+    <% if (!history.length) { %>
+      <p class="muted">Legacy formulas have been in use since the start. No switch yet.</p>
+    <% } else { %>
+      <div class="table-wrap"><table class="data-table">
+        <thead><tr><th>When</th><th>Change</th><th>By</th><th>Reports</th><th>Backup file</th></tr></thead>
+        <tbody>
+        <% history.forEach(h => { %>
+          <tr>
+            <td><%= new Date(h.at).toLocaleString('en-GB', { timeZone: 'Asia/Jakarta', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) %></td>
+            <td><%= (versions[h.from] || {}).short || h.from %> → <strong><%= (versions[h.to] || {}).short || h.to %></strong></td>
+            <td><%= h.by %></td>
+            <td><%= h.reports %></td>
+            <td><code><%= h.backup %></code></td>
+          </tr>
+        <% }) %>
+        </tbody>
+      </table></div>
+    <% } %>
+  </section>
+</main>
+
+<%- include('../partials/foot') %>

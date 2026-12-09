@@ -115,11 +115,10 @@ controllers do not recalculate anything except Retort sample time (hh:mm to
 minutes), which DWM also does. The legacy PDF (`reports/sample1.blade.php`)
 printed Centrifuge model and mode labels, as DWM does now.
 
-### Legacy behaviour that looks physically wrong (kept for parity, pending review)
+### Legacy behaviour that looks physically wrong (fixed in the "corrected" set)
 
-These come from the legacy app and are reproduced unchanged. Changing them
-alters every report's numbers, so they need a decision from the mud engineering
-owner before being corrected.
+These come from the legacy app. The legacy formula set still reproduces them
+exactly; the corrected set (below) fixes them.
 
 1. Daily Waste: `WM from well = (Bit Size / 1029) × Hole Volume × 1.1` multiplies
    the bit size by a volume that already includes the bit size; `WM Sh1/2` equals
@@ -136,3 +135,30 @@ owner before being corrected.
    about 3.28× too small).
 5. Retort and Daily Waste always convert mud weight with `/ 8.33`, also when the
    mud weight was entered as SG (unit `sp.gr`).
+
+## Formula sets: legacy and corrected (December 2026)
+
+Settings > Calculations switches between two formula sets. The choice is stored
+in `app_settings.calc_version` and used by the server
+(`src/services/report-calculations.js`, `version` argument) and by the browser
+(`public/js/report-calculations.js`, `calcContext.calcVersion`).
+
+- **legacy** (default): the Laravel app's formulas, frozen on 09-12-2026.
+  Verified identical to the previous code on 27,222 values (random inputs and
+  production reports).
+- **corrected**: fixes items 1–5 above:
+  1. Daily Waste is a volume balance of discharged cuttings (WM) and mud on them
+     (WOM): CDU `Hole × CDU% / 100` (WOM `× CDU MOC`); Desander/Desilter
+     `Vol / (1 + MOC)` and `Vol × MOC / (1 + MOC)`; centrifuges `Mud discharge /
+     MOC` and `Mud discharge`. `Avg MOC = WOM / WM`.
+     `Avg Discharge = WOM × (BF% / 100) × SG BF / (WM × SG DS + WOM × Mud SG) × 100`.
+  2. Centrifuge wet cake `gpm × 60 × ppg × hours` lb; tonnes for bbls projects,
+     lb for m3 projects, the same for CF1/CF2/CF3.
+  3. Desander/Desilter mud discharge `Vol × MOC / (1 + MOC)`.
+  4. Metre depths converted to feet (× 3.28084) before `Bit² / 1029`.
+  5. Mud weight up to 3 is SG (used as is, unit sp.gr); above 3 is ppg (/ 8.33).
+
+Switching backs up the database (`backups/calc-switch-<time>-<from>-to-<to>.sqlite`
+via `VACUUM INTO`), recalculates every report in one transaction (user inputs
+are untouched, only AUTO values change) and records the switch in the history
+shown on the page and in the audit log.

@@ -9,6 +9,7 @@ import {
 import { deleteReportTree } from '../services/relational-cleanup.service.js';
 import { nextReportDate, nextReportNumber, formatReportNumber } from '../services/report-sequence.js';
 import { recalculateReportDerivedFields } from '../services/report-recalculation.service.js';
+import { getCalcVersion } from '../services/calc-version.service.js';
 import { getReportSettings } from '../services/report-settings.service.js';
 import { activeMudCategoryMeta } from '../services/fluid-category.service.js';
 import { dropdownOptions, isKnownValue } from '../services/config-options.service.js';
@@ -517,39 +518,41 @@ function calculationContext(wellId) {
     details: get('SELECT * FROM details WHERE id_wellinfo = ? LIMIT 1', [wellId]) || {},
     desander: get('SELECT * FROM desanders WHERE id_wellinfo = ? LIMIT 1', [wellId]) || {},
     desilter: get('SELECT * FROM desilters WHERE id_wellinfo = ? LIMIT 1', [wellId]) || {},
-    retort: get('SELECT * FROM retorts WHERE id_wellinfo = ? LIMIT 1', [wellId]) || {}
+    retort: get('SELECT * FROM retorts WHERE id_wellinfo = ? LIMIT 1', [wellId]) || {},
+    calcVersion: getCalcVersion()
   };
 }
 
 function applySectionCalculations(sectionId, wellId, body = {}) {
   const next = { ...body };
   const context = calculationContext(wellId);
+  const version = context.calcVersion;
 
   if (sectionId === 'well') {
-    return { ...next, ...calculateWellFields({ ...context.details, ...next }) };
+    return { ...next, ...calculateWellFields({ ...context.details, ...next }, version) };
   }
 
   const cfMatch = sectionId.match(/^centrifuge([123])$/);
   if (cfMatch) {
     const prefix = `cf${cfMatch[1]}`;
     const merged = { ...context.details, ...next };
-    return { ...next, ...calculateCentrifuge(prefix, merged, merged.volholeunit) };
+    return { ...next, ...calculateCentrifuge(prefix, merged, merged.volholeunit, version) };
   }
 
   if (sectionId === 'desander' || sectionId === 'desilter') {
     const existing = sectionId === 'desander' ? context.desander : context.desilter;
-    return { ...next, ...calculateSolidsControl({ ...existing, ...next }) };
+    return { ...next, ...calculateSolidsControl({ ...existing, ...next }, version) };
   }
 
   if (sectionId === 'retort') {
     const additional = get('SELECT * FROM additional WHERE id_wellinfo = ? LIMIT 1', [wellId]) || {};
-    return calculateRetort({ ...context.retort, ...additional, ...next }, context.details);
+    return calculateRetort({ ...context.retort, ...additional, ...next }, context.details, version);
   }
 
   if (sectionId === 'waste') {
     return {
       ...next,
-      ...calculateDailyWaste(context)
+      ...calculateDailyWaste(context, version)
     };
   }
 

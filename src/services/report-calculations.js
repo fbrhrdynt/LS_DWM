@@ -1,6 +1,24 @@
 const BBL_PER_M3 = 6.2898;
 const LEGACY_KG_PER_LB = 0.45359237;
 const LEGACY_KG_PER_LB_SHORT = 0.45359;
+const FT_PER_M = 3.28084;
+
+// Formula sets. "legacy" reproduces the Laravel app exactly (default);
+// "corrected" fixes the issues documented in FORMULAS.md. The active set is
+// chosen in Settings > Calculations (calc-version.service.js).
+export const CALC_LEGACY = 'legacy';
+export const CALC_CORRECTED = 'corrected';
+const isCorrected = version => version === CALC_CORRECTED;
+
+/**
+ * Mud weight as specific gravity. Legacy always divided by 8.33 (ppg).
+ * Corrected: values up to 3 are already SG (sp.gr); larger values are ppg.
+ */
+export function mudSg(mudweight, version = CALC_LEGACY) {
+  const mw = num(mudweight);
+  if (isCorrected(version) && mw > 0 && mw <= 3) return mw;
+  return mw / 8.33;
+}
 
 function num(value) {
   if (value === null || value === undefined || value === '') return 0;
@@ -22,13 +40,17 @@ function isBblUnit(value) {
   return String(value || '').toLowerCase().includes('bbl');
 }
 
-export function calculateWellFields(input = {}) {
+export function calculateWellFields(input = {}, version = CALC_LEGACY) {
   const bitsize = num(input.bitsize);
   const curdepth = num(input.curdepth);
   const depth1bef = num(input.depth1bef);
   const mudweight = num(input.mudweight);
 
-  const bbl = ((bitsize ** 2) / 1029) * (curdepth - depth1bef) * 1.1;
+  // Bit size (in)^2 / 1029 = bbl per FOOT of hole. Legacy fed metres in as
+  // feet when the depth unit was metre; corrected converts metres to feet.
+  const metreDepth = String(input.depth_each || '').toLowerCase().startsWith('metre');
+  const interval = (curdepth - depth1bef) * (isCorrected(version) && metreDepth ? FT_PER_M : 1);
+  const bbl = ((bitsize ** 2) / 1029) * interval * 1.1;
   const m3 = bbl / BBL_PER_M3;
 
   let unit = String(input.volholeunit || '').toLowerCase();
@@ -37,13 +59,15 @@ export function calculateWellFields(input = {}) {
   }
 
   return {
-    mwunit: mudweight >= 8.33 ? 'ppg' : 'sp.gr',
+    mwunit: isCorrected(version)
+      ? (mudweight > 0 && mudweight <= 3 ? 'sp.gr' : 'ppg')
+      : (mudweight >= 8.33 ? 'ppg' : 'sp.gr'),
     volholeunit: unit,
     volholedrill: round(unit === 'bbls' ? bbl : m3, 2)
   };
 }
 
-export function calculateCentrifuge(prefix, input = {}, volholeunit = 'bbls') {
+export function calculateCentrifuge(prefix, input = {}, volholeunit = 'bbls', version = CALC_LEGACY) {
   const feedInRate = num(input[`${prefix}_feedinrate`]);
   const feedDensity = num(input[`${prefix}_feedindensity`]);
   const centrateDensity = num(input[`${prefix}_centratedens`]);
@@ -64,7 +88,12 @@ export function calculateCentrifuge(prefix, input = {}, volholeunit = 'bbls') {
   let massCake = 0;
   let volCake = volCakeBbl;
 
-  if (isBblUnit(volholeunit)) {
+  if (isCorrected(version)) {
+    // gpm x 60 min/h x ppg x hours = lb of wet cake over the running hours.
+    const wetLb = cakeFlow * 60 * cakeDensity * runningHour;
+    massCake = isBblUnit(volholeunit) ? wetLb * LEGACY_KG_PER_LB / 1000 : wetLb;
+    if (!isBblUnit(volholeunit)) volCake = volCakeBbl / BBL_PER_M3;
+  } else if (isBblUnit(volholeunit)) {
     massCake = massCakeMton;
   } else {
     if (prefix === 'cf1') {
@@ -87,7 +116,7 @@ export function calculateCentrifuge(prefix, input = {}, volholeunit = 'bbls') {
   };
 }
 
-export function calculateSolidsControl(input = {}) {
+export function calculateSolidsControl(input = {}, version = CALC_LEGACY) {
   const runHour = num(input.run_hour);
   const volDischarge = num(input.vol_discharge);
   const feedDens = num(input.feed_dens);
@@ -100,8 +129,11 @@ export function calculateSolidsControl(input = {}) {
     ? (42 / (60 * runHour)) * volDischarge * (underflowDens - overflowDens) / densityDelta
     : 0;
 
-  // Kept exactly from the original Laravel JavaScript.
-  const volMudDischarge = mudCuttings * volDischarge * (1 + mudCuttings);
+  // Legacy: MOC x Vol x (1 + MOC). Corrected: the discharged volume is
+  // cuttings + mud = C x (1 + MOC), so the mud part is Vol x MOC / (1 + MOC).
+  const volMudDischarge = isCorrected(version)
+    ? ((1 + mudCuttings) !== 0 ? mudCuttings * volDischarge / (1 + mudCuttings) : 0)
+    : mudCuttings * volDischarge * (1 + mudCuttings);
 
   return {
     feed_rate: round(feedRate, 2),
@@ -118,7 +150,7 @@ const RETORT_DEFAULT_PERCENT = {
   cf3: 100
 };
 
-export function calculateRetort(input = {}, details = {}) {
+export function calculateRetort(input = {}, details = {}, version = CALC_LEGACY) {
   const result = { ...input };
   const sgbasefluid = num(details.sgbasefluid);
   const basefluid = num(details.basefluid);
@@ -150,7 +182,7 @@ export function calculateRetort(input = {}, details = {}) {
     if (massofcutting !== 0 && sgdrillsolid !== 0 && basefluid !== 0 && sgbasefluid !== 0) {
       const bfFraction = basefluid / 100;
       const volbf = bfFraction !== 0 ? basefluidvolincyl / bfFraction : 0;
-      const adjusted = (massofcutting - ((mudweight / 8.33) * volbf)) / sgdrillsolid;
+      const adjusted = (massofcutting - (mudSg(mudweight, version) * volbf)) / sgdrillsolid;
       mudoncutting = adjusted !== 0 ? volbf / adjusted : 0;
     }
 
@@ -212,7 +244,8 @@ export function calculateRetort(input = {}, details = {}) {
   return result;
 }
 
-export function calculateDailyWaste({ details = {}, desander = {}, desilter = {}, retort = {} } = {}) {
+export function calculateDailyWaste({ details = {}, desander = {}, desilter = {}, retort = {} } = {}, version = CALC_LEGACY) {
+  if (isCorrected(version)) return calculateDailyWasteCorrected({ details, desander, desilter, retort });
   const bitsize = num(details.bitsize);
   const volholedrill = num(details.volholedrill);
 
@@ -263,6 +296,58 @@ export function calculateDailyWaste({ details = {}, desander = {}, desilter = {}
 
   return {
     dailywaste_generated: round(dailyWasteGenerated, 2),
+    avg_moc: round(avgMoc, 2),
+    avg_discharge: round(avgDischarge, 2)
+  };
+}
+
+/**
+ * Corrected Daily Waste: a volume balance of what leaves the rig each day.
+ * WM  = cuttings volume discharged, WOM = mud volume carried on them.
+ * All volumes use the report's hole-volume unit (bbls or m3).
+ */
+export function calculateDailyWasteCorrected({ details = {}, desander = {}, desilter = {}, retort = {} } = {}) {
+  const hole = num(details.volholedrill);
+  const cduPct = retort.rt_cdu_percofcutting === null || retort.rt_cdu_percofcutting === undefined || retort.rt_cdu_percofcutting === ''
+    ? RETORT_DEFAULT_PERCENT.cdu : num(retort.rt_cdu_percofcutting);
+  const cduMoc = num(retort.rt_cdu_mudoncutting);
+
+  // Cutting dryer: share of the drilled cuttings it discharges, with its mud.
+  const wmCdu = hole * cduPct / 100;
+  const womCdu = wmCdu * cduMoc;
+
+  // Desander / desilter: discharged volume = cuttings x (1 + MOC).
+  const split = unit => {
+    const vol = num(unit.vol_discharge);
+    const moc = num(unit.mudoncuttings);
+    return (1 + moc) !== 0 ? { wm: vol / (1 + moc), wom: vol * moc / (1 + moc) } : { wm: 0, wom: 0 };
+  };
+  const ds = split(desander);
+  const di = split(desilter);
+
+  // Centrifuges: retort mud discharge, and the cuttings it sits on.
+  let wmCf = 0;
+  let womCf = 0;
+  for (const n of [1, 2, 3]) {
+    const moc = num(retort[`rt_cf${n}_mudoncutting`]);
+    const mud = num(retort[`rt_cf${n}_volmuddisc`]);
+    womCf += mud;
+    wmCf += moc !== 0 ? mud / moc : 0;
+  }
+
+  const totalWm = wmCdu + ds.wm + di.wm + wmCf;
+  const totalWom = womCdu + ds.wom + di.wom + womCf;
+  const avgMoc = totalWm !== 0 ? totalWom / totalWm : 0;
+
+  // % oil on cuttings by weight: base-fluid mass / (cuttings + mud mass).
+  const bfFraction = num(details.basefluid) / 100;
+  const denominator = totalWm * num(details.sgdrillsolid) + totalWom * mudSg(details.mudweight, CALC_CORRECTED);
+  const avgDischarge = denominator !== 0
+    ? (totalWom * bfFraction * num(details.sgbasefluid)) / denominator * 100
+    : 0;
+
+  return {
+    dailywaste_generated: round(totalWm + totalWom, 2),
     avg_moc: round(avgMoc, 2),
     avg_discharge: round(avgDischarge, 2)
   };
